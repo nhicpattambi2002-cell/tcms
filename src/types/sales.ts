@@ -1,0 +1,36 @@
+export interface SaleSummaryRow {
+  id: string;
+  sale_code: string;
+  challenge_year_id: string;
+  year_volunteer_id: string;
+  customer_id: string;
+  sale_date: string;
+  status: 'active' | 'cancelled';
+  cancel_reason: string | null;
+  remarks: string | null;
+  created_at: string;
+  seller_category: 'student' | 'teacher' | 'committee' | 'public';
+  seller_class: string | null;
+  seller_code: string;
+  seller_name: string;
+  customer_code: string;
+  customer_name: string;
+  customer_phone: string | null;
+  customer_place: string | null;
+  product_id: string;
+  product_label: string;
+  unit: string;
+  quantity: number;
+  unit_selling_price: number;
+  unit_standard_profit: number;
+  standard_sales_value: number;
+  standard_profit_total: number;
+  discount_amount: number;
+  extra_contribution: number;
+  final_bill_amount: number;
+  total_cash_received: number;
+  amount_paid: number;
+  excess_advance: number;
+  pending_amount: number;
+  payment_status: 'paid' | 'partial' | 'unpaid' | 'cancelled';
+}
