@@ -7,7 +7,7 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
-    VitePWA({ registerType: 'autoUpdate', workbox: { skipWaiting: true, clientsClaim: true, cleanupOutdatedCaches: true },
+    VitePWA({ workbox: { skipWaiting: true, clientsClaim: true, cleanupOutdatedCaches: true },
       registerType: 'autoUpdate',
       includeAssets: ['pwa-icon.svg'],
       manifest: {
