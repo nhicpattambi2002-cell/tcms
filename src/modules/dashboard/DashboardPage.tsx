@@ -17,7 +17,11 @@ import {
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useYear } from '../../context/YearContext';
-import { BrandingModal, type BrandingData } from '../../components/BrandingModal';
+import {
+  BrandingModal,
+  DEFAULT_HERO_CONFIG,
+  type BrandingData,
+} from '../../components/BrandingModal';
 import type { DashboardOverview } from '../../types/reports';
 import type { VolunteerFinancialSummary } from '../../types/money';
 
@@ -31,7 +35,7 @@ export function DashboardPage() {
     queryFn: async () => {
       const { data } = await supabase
         .from('institution_settings')
-        .select('institution_name, app_subtitle, hero_image_url, logo_url, app_icon_url')
+        .select('institution_name, app_subtitle, hero_image_url, logo_url, app_icon_url, hero_config')
         .eq('id', 1)
         .single();
       return data as BrandingData | null;
@@ -72,6 +76,8 @@ export function DashboardPage() {
       .slice(0, 3);
   }, [volFin]);
 
+  const heroCfg = { ...DEFAULT_HERO_CONFIG, ...(branding?.hero_config || {}) };
+
   const fmtCur = (n: number | undefined) =>
     `₹ ${Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
   const fmtQty = (n: number | undefined) =>
@@ -87,16 +93,22 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-5">
-      {/* 0. Hero Banner & Logo Section (Uploadable right here) */}
+      {/* 0. Hero Banner & Logo Section */}
       <div className="relative rounded-[28px] overflow-hidden bg-gradient-to-br from-[#dff3fd] via-white to-[#eef8ff] border border-sky-100 shadow-sm">
         {branding?.hero_image_url ? (
-          <div className="relative">
+          <div className="relative w-full overflow-hidden bg-white" style={{ height: `${heroCfg.height}px` }}>
             <img
               src={branding.hero_image_url}
               alt="Campaign Banner"
-              className="w-full h-44 sm:h-52 object-cover"
+              className="w-full h-full"
+              style={{
+                objectFit: heroCfg.fit,
+                objectPosition: `${heroCfg.posX}% ${heroCfg.posY}%`,
+                transform: `scale(${heroCfg.zoom})`,
+                transformOrigin: `${heroCfg.posX}% ${heroCfg.posY}%`,
+              }}
             />
-            {(branding.logo_url || branding.institution_name) && (
+            {heroCfg.showOverlay && (branding.logo_url || branding.institution_name) && (
               <div className="absolute top-3 right-3 bg-white/90 backdrop-blur-sm rounded-2xl px-3 py-2 flex items-center gap-2 shadow-sm border border-sky-100 max-w-[70%]">
                 {branding.logo_url && (
                   <img src={branding.logo_url} alt="Logo" className="w-9 h-9 object-contain shrink-0" />
@@ -132,10 +144,10 @@ export function DashboardPage() {
 
         <button
           onClick={() => setShowBranding(true)}
-          className="absolute bottom-3 right-3 px-3 py-1.5 rounded-full bg-white/95 hover:bg-white text-[#1e2952] text-[11px] font-bold shadow-md border border-sky-200 flex items-center gap-1.5 cursor-pointer"
+          title="Edit Banner / Logo"
+          className="absolute bottom-2.5 right-2.5 p-2 rounded-full bg-white/85 hover:bg-white text-[#1e2952] shadow-md border border-sky-200 cursor-pointer"
         >
-          <Camera className="w-3.5 h-3.5 text-sky-600" />
-          <span>Edit Banner / Logo</span>
+          <Camera className="w-4 h-4 text-sky-600" />
         </button>
       </div>
 
