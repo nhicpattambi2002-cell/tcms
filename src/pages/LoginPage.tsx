@@ -6,9 +6,9 @@ import { useAuth } from '../context/AuthContext';
 
 const QUICK_USERS: Record<string, { email: string; pin: string; realPassword: string }> = {
   admin: {
-    email: 'NINGALUDE_EMAIL@gmail.com',
+    email: 'admin@tcms.local',
     pin: '4321',
-    realPassword: 'NINGALUDE_PASSWORD',
+    realPassword: 'tcms_admin_4321',
   },
 };
 
