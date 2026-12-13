@@ -9,6 +9,7 @@ import {
   Search,
   Trash2,
   User,
+  X,
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useYear } from '../../context/YearContext';
@@ -23,19 +24,25 @@ export function SalesPage() {
 
   const [tab, setTab] = useState<'new' | 'list'>('new');
   const [saleDate, setSaleDate] = useState(() => new Date().toISOString().slice(0, 10));
+
+  // 1. Optional Buyer (with live autocomplete)
+  const [selectedCustomerId, setSelectedCustomerId] = useState('');
+  const [buyerName, setBuyerName] = useState('');
+  const [buyerPhone, setBuyerPhone] = useState('');
+  const [buyerPlace, setBuyerPlace] = useState('');
+  const [showBuyerDrop, setShowBuyerDrop] = useState(false);
+
+  // 2. C/O Seller (with live autocomplete)
   const [sellerSearch, setSellerSearch] = useState('');
   const [yearVolId, setYearVolId] = useState('');
+  const [showSellerDrop, setShowSellerDrop] = useState(false);
+
+  // 3. Product, KG & Price Provided
   const [productId, setProductId] = useState('');
   const [quantity, setQuantity] = useState('1');
   const [priceProvided, setPriceProvided] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('cash');
   const [collectionChannel, setCollectionChannel] = useState('volunteer');
-
-  // Optional Buyer Details
-  const [selectedCustomerId, setSelectedCustomerId] = useState('');
-  const [buyerName, setBuyerName] = useState('');
-  const [buyerPhone, setBuyerPhone] = useState('');
-  const [buyerPlace, setBuyerPlace] = useState('');
 
   // List search & feedback
   const [listSearch, setListSearch] = useState('');
@@ -105,16 +112,37 @@ export function SalesPage() {
     }
   }, [activeProducts, productId]);
 
+  const filteredBuyers = useMemo(() => {
+    const q = buyerName.trim().toLowerCase();
+    if (!q) return customers.slice(0, 8);
+    return customers
+      .filter((c) => {
+        const name = (c.full_name || '').toLowerCase();
+        const phone = (c.phone || '').toLowerCase();
+        const place = (c.place || '').toLowerCase();
+        return name.includes(q) || phone.includes(q) || place.includes(q);
+      })
+      .slice(0, 10);
+  }, [customers, buyerName]);
+
   const filteredSellers = useMemo(() => {
     const q = sellerSearch.trim().toLowerCase();
-    if (!q) return sellers;
-    return sellers.filter((s) => {
-      const name = (s.volunteer?.full_name || '').toLowerCase();
-      const code = (s.volunteer?.volunteer_code || '').toLowerCase();
-      const cls = (s.class_name || '').toLowerCase();
-      return name.includes(q) || code.includes(q) || cls.includes(q);
-    });
+    if (!q) return sellers.slice(0, 15);
+    return sellers
+      .filter((s) => {
+        const name = (s.volunteer?.full_name || '').toLowerCase();
+        const code = (s.volunteer?.volunteer_code || '').toLowerCase();
+        const adno = (s.admission_no || '').toLowerCase();
+        const cls = (s.class_name || '').toLowerCase();
+        return name.includes(q) || code.includes(q) || adno.includes(q) || cls.includes(q);
+      })
+      .slice(0, 15);
   }, [sellers, sellerSearch]);
+
+  const selectedSeller = useMemo(
+    () => sellers.find((s) => s.id === yearVolId),
+    [sellers, yearVolId]
+  );
 
   const selectedProduct = useMemo(
     () => activeProducts.find((p) => (p.product_id || p.id) === productId),
@@ -124,8 +152,22 @@ export function SalesPage() {
   // Automatic Pricing & Profit Calculation
   const qtyNum = Math.max(0, Number(quantity) || 0);
   const unitSell = Number(selectedProduct?.selling_price ?? selectedProduct?.unit_selling_price ?? 0);
-  const unitCost = Number(selectedProduct?.cost_price ?? selectedProduct?.purchase_price ?? selectedProduct?.unit_cost_price ?? 0);
-  const unitProfit = Math.max(0, unitSell - unitCost);
+  const unitCost = Number(
+    selectedProduct?.purchase_price ??
+      selectedProduct?.cost_price ??
+      selectedProduct?.unit_cost ??
+      selectedProduct?.unit_cost_price ??
+      selectedProduct?.buying_price ??
+      0
+  );
+  const unitProfit =
+    selectedProduct?.profit_per_unit != null
+      ? Number(selectedProduct.profit_per_unit)
+      : selectedProduct?.unit_profit != null
+      ? Number(selectedProduct.unit_profit)
+      : unitCost > 0
+      ? Math.max(0, unitSell - unitCost)
+      : 0;
 
   const originalPrice = qtyNum * unitSell;
   const baseProfit = qtyNum * unitProfit;
@@ -144,7 +186,6 @@ export function SalesPage() {
       if (!productId) throw new Error('Please select a Product');
       if (qtyNum <= 0) throw new Error('Quantity (KG) must be greater than 0');
 
-      // Resolve Buyer (Optional)
       let finalCustomerId = selectedCustomerId;
       if (!finalCustomerId) {
         const trimmedName = buyerName.trim();
@@ -162,7 +203,6 @@ export function SalesPage() {
           if (cErr || !newCust) throw cErr || new Error('Failed to save buyer');
           finalCustomerId = newCust.id;
         } else {
-          // Use or create default "Walk-in Customer"
           const existingWalkIn = customers.find(
             (c) => (c.full_name || '').toLowerCase() === 'walk-in customer'
           );
@@ -328,13 +368,14 @@ export function SalesPage() {
 
       {tab === 'new' ? (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
-          {/* Left: Simple 4-Field Form */}
+          {/* Left Form */}
           <div className="lg:col-span-2 bg-white rounded-[24px] border border-sky-100 p-5 space-y-5 shadow-xs">
-            {/* 1. C/O Seller */}
-            <div className="space-y-2">
+            {/* 1. Buyer & Details (Optional) */}
+            <div className="space-y-2.5">
               <div className="flex items-center justify-between gap-2">
-                <label className="text-xs font-extrabold uppercase tracking-wide text-slate-700">
-                  1. C/O (Seller / Volunteer) *
+                <label className="text-xs font-extrabold uppercase tracking-wide text-slate-700 flex items-center gap-1.5">
+                  <User className="w-3.5 h-3.5 text-sky-600" />
+                  1. Buyer &amp; Details (Optional)
                 </label>
                 <input
                   type="date"
@@ -343,32 +384,159 @@ export function SalesPage() {
                   className="px-2.5 py-1 rounded-xl border border-slate-200 text-xs font-medium"
                 />
               </div>
-              <input
-                value={sellerSearch}
-                onChange={(e) => setSellerSearch(e.target.value)}
-                placeholder="Search volunteer by name, ID or class..."
-                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-sky-400"
-              />
-              <select
-                value={yearVolId}
-                onChange={(e) => setYearVolId(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-sky-500"
-              >
-                <option value="">-- Select C/O Seller --</option>
-                {filteredSellers.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.volunteer?.full_name} ({s.volunteer?.volunteer_code}
-                    {s.class_name ? ` • ${s.class_name}` : ''})
-                  </option>
-                ))}
-              </select>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div className="relative">
+                  <input
+                    value={buyerName}
+                    onFocus={() => setShowBuyerDrop(true)}
+                    onBlur={() => setTimeout(() => setShowBuyerDrop(false), 180)}
+                    onChange={(e) => {
+                      setBuyerName(e.target.value);
+                      setSelectedCustomerId('');
+                      setShowBuyerDrop(true);
+                    }}
+                    placeholder="Buyer Name (Optional)"
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-sky-400"
+                  />
+                  {showBuyerDrop && filteredBuyers.length > 0 && (
+                    <div className="absolute z-30 left-0 right-0 mt-1 bg-white rounded-xl border border-sky-200 shadow-lg max-h-48 overflow-y-auto divide-y divide-slate-100">
+                      {filteredBuyers.map((c) => (
+                        <button
+                          key={c.id}
+                          type="button"
+                          onMouseDown={() => {
+                            setSelectedCustomerId(c.id);
+                            setBuyerName(c.full_name || '');
+                            setBuyerPhone(c.phone || '');
+                            setBuyerPlace(c.place || '');
+                            setShowBuyerDrop(false);
+                          }}
+                          className="w-full text-left px-3 py-2 hover:bg-sky-50 text-xs cursor-pointer"
+                        >
+                          <p className="font-bold text-slate-800">{c.full_name}</p>
+                          {(c.phone || c.place) && (
+                            <p className="text-[10px] text-slate-500">
+                              {[c.phone, c.place].filter(Boolean).join(' • ')}
+                            </p>
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <input
+                  value={buyerPhone}
+                  onChange={(e) => setBuyerPhone(e.target.value)}
+                  placeholder="Phone (Optional)"
+                  className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-sky-400"
+                />
+                <input
+                  value={buyerPlace}
+                  onChange={(e) => setBuyerPlace(e.target.value)}
+                  placeholder="Place (Optional)"
+                  className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-sky-400"
+                />
+              </div>
             </div>
 
-            {/* 2. Product & KG */}
+            {/* 2. C/O Seller (Live Autocomplete) */}
+            <div className="space-y-1.5">
+              <label className="block text-xs font-extrabold uppercase tracking-wide text-slate-700">
+                2. C/O (Seller / Volunteer) *
+              </label>
+
+              {selectedSeller ? (
+                <div className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-sky-50 border border-sky-300">
+                  <div>
+                    <p className="text-sm font-extrabold text-[#1e2952]">
+                      {selectedSeller.volunteer?.full_name}
+                    </p>
+                    <p className="text-[11px] text-sky-700 font-medium">
+                      {[
+                        selectedSeller.volunteer?.volunteer_code,
+                        selectedSeller.admission_no ? `Ad: ${selectedSeller.admission_no}` : '',
+                        selectedSeller.class_name,
+                      ]
+                        .filter(Boolean)
+                        .join(' • ')}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setYearVolId('');
+                      setSellerSearch('');
+                      setShowSellerDrop(true);
+                    }}
+                    className="p-1.5 rounded-full hover:bg-sky-200/70 text-slate-600 cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              ) : (
+                <div className="relative">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+                  <input
+                    value={sellerSearch}
+                    onFocus={() => setShowSellerDrop(true)}
+                    onBlur={() => setTimeout(() => setShowSellerDrop(false), 180)}
+                    onChange={(e) => {
+                      setSellerSearch(e.target.value);
+                      setShowSellerDrop(true);
+                    }}
+                    placeholder="Type seller name, VOL ID, Ad. No or class..."
+                    className="w-full pl-9 pr-3 py-2.5 rounded-xl border-2 border-sky-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-sky-500"
+                  />
+
+                  {showSellerDrop && (
+                    <div className="absolute z-30 left-0 right-0 mt-1 bg-white rounded-xl border border-sky-200 shadow-xl max-h-56 overflow-y-auto divide-y divide-slate-100">
+                      {filteredSellers.length === 0 ? (
+                        <div className="p-3 text-xs text-slate-400 text-center">No matching volunteer found</div>
+                      ) : (
+                        filteredSellers.map((s) => (
+                          <button
+                            key={s.id}
+                            type="button"
+                            onMouseDown={() => {
+                              setYearVolId(s.id);
+                              setSellerSearch(s.volunteer?.full_name || '');
+                              setShowSellerDrop(false);
+                            }}
+                            className="w-full text-left px-3.5 py-2.5 hover:bg-sky-50 flex items-center justify-between cursor-pointer"
+                          >
+                            <div>
+                              <p className="text-xs font-extrabold text-slate-900">
+                                {s.volunteer?.full_name}
+                              </p>
+                              <p className="text-[10px] text-slate-500">
+                                {[
+                                  s.volunteer?.volunteer_code,
+                                  s.admission_no ? `Ad: ${s.admission_no}` : '',
+                                  s.class_name,
+                                ]
+                                  .filter(Boolean)
+                                  .join(' • ')}
+                              </p>
+                            </div>
+                            <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-sky-100 text-sky-800">
+                              {s.category}
+                            </span>
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* 3. Product & KG */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="sm:col-span-2">
                 <label className="block text-xs font-extrabold uppercase tracking-wide text-slate-700 mb-1.5">
-                  2. Product *
+                  3. Product *
                 </label>
                 <select
                   value={productId}
@@ -402,11 +570,11 @@ export function SalesPage() {
               </div>
             </div>
 
-            {/* 3. Price Provided */}
+            {/* 4. Price Provided */}
             <div className="p-4 rounded-2xl bg-sky-50/60 border border-sky-100 space-y-3">
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <label className="text-xs font-extrabold uppercase tracking-wide text-[#1e2952]">
-                  3. Price Provided (₹) — 0 for Credit Sale
+                  4. Price Provided (₹) — 0 for Credit Sale
                 </label>
                 <div className="flex gap-1.5">
                   <button
@@ -454,53 +622,6 @@ export function SalesPage() {
                 </select>
               </div>
             </div>
-
-            {/* 4. Buyer Details (Optional) */}
-            <div className="space-y-2.5 pt-1 border-t border-slate-100">
-              <label className="text-xs font-extrabold uppercase tracking-wide text-slate-600 flex items-center gap-1.5">
-                <User className="w-3.5 h-3.5 text-slate-400" />
-                4. Buyer &amp; Details (Optional)
-              </label>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                <input
-                  value={buyerName}
-                  onChange={(e) => {
-                    setBuyerName(e.target.value);
-                    setSelectedCustomerId('');
-                  }}
-                  placeholder="Buyer Name (Optional)"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-sky-400"
-                />
-                <input
-                  value={buyerPhone}
-                  onChange={(e) => setBuyerPhone(e.target.value)}
-                  placeholder="Phone (Optional)"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-sky-400"
-                />
-                <input
-                  value={buyerPlace}
-                  onChange={(e) => setBuyerPlace(e.target.value)}
-                  placeholder="Place (Optional)"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-sky-400"
-                />
-              </div>
-
-              {customers.length > 0 && !buyerName && (
-                <select
-                  value={selectedCustomerId}
-                  onChange={(e) => setSelectedCustomerId(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs text-slate-600 bg-slate-50/70"
-                >
-                  <option value="">Or pick existing buyer (Optional — blank = Walk-in)</option>
-                  {customers.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.full_name} {c.phone ? `• ${c.phone}` : ''} {c.place ? `• ${c.place}` : ''}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </div>
           </div>
 
           {/* Right: Automatic Calculation Card */}
@@ -519,10 +640,12 @@ export function SalesPage() {
                 <span>Original Price ({qtyNum} × ₹{unitSell})</span>
                 <span className="font-bold text-white">{fmtCur(originalPrice)}</span>
               </div>
-              <div className="flex justify-between text-emerald-300">
-                <span>Base Profit ({qtyNum} × ₹{unitProfit})</span>
-                <span className="font-bold">{fmtCur(baseProfit)}</span>
-              </div>
+              {unitProfit > 0 && (
+                <div className="flex justify-between text-emerald-300">
+                  <span>Base Profit ({qtyNum} × ₹{unitProfit})</span>
+                  <span className="font-bold">{fmtCur(baseProfit)}</span>
+                </div>
+              )}
               <div className="flex justify-between text-purple-300">
                 <span>Extra (Auto)</span>
                 <span className="font-bold">+ {fmtCur(extraContribution)}</span>
