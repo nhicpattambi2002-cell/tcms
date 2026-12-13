@@ -44,7 +44,6 @@ export function SalesPage() {
   const [quantity, setQuantity] = useState('1');
   const [priceProvided, setPriceProvided] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('cash');
-  const [collectionChannel, setCollectionChannel] = useState('institution');
 
   // List search & feedback
   const [listSearch, setListSearch] = useState('');
@@ -250,7 +249,7 @@ export function SalesPage() {
         p_discount_amount: 0,
         p_amount_received: providedNum,
         p_payment_method: paymentMethod,
-        p_collection_channel: collectionChannel,
+        p_collection_channel: 'institution',
         p_transaction_ref: null,
         p_remarks: isCreditSale ? 'Credit Sale' : null,
         p_client_request_id: clientReqId,
@@ -627,7 +626,7 @@ export function SalesPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <input
                   type="number"
                   min="0"
@@ -644,14 +643,6 @@ export function SalesPage() {
                   <option value="cash">Cash</option>
                   <option value="upi">UPI / GPay</option>
                   <option value="bank">Bank Transfer</option>
-                </select>
-                <select
-                  value={collectionChannel}
-                  onChange={(e) => setCollectionChannel(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold"
-                >
-                  <option value="volunteer">With Volunteer</option>
-                  <option value="institution">Direct to Institution</option>
                 </select>
               </div>
             </div>
