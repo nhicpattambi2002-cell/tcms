@@ -36,6 +36,7 @@ export function BulkPeopleImport() {
   const [rows, setRows] = useState<ParsedRow[]>([]);
   const [fileName, setFileName] = useState('');
   const [importing, setImporting] = useState(false);
+  const [progress, setProgress] = useState('');
   const [result, setResult] = useState<{ ok: number; fail: number; error?: string } | null>(null);
 
   if (isReadOnlyYear) return null;
@@ -94,51 +95,60 @@ export function BulkPeopleImport() {
     let ok = 0;
     let fail = 0;
     let lastError = '';
+    const CHUNK = 50;
 
-    for (const r of rows) {
+    for (let i = 0; i < rows.length; i += CHUNK) {
+      const batch = rows.slice(i, i + CHUNK);
+      setProgress(`${Math.min(i + batch.length, rows.length)} / ${rows.length}`);
+
       try {
         if (mode === 'volunteers') {
-          const { data: vol, error: vErr } = await supabase
-            .from('volunteers')
-            .insert({
-              full_name: r.full_name,
-              phone: r.phone || null,
-              place: r.place || null,
-            })
-            .select('id')
-            .single();
-
-          if (vErr || !vol) throw vErr || new Error('Volunteer insert failed');
-
-          if (selectedYear?.id) {
-            const { error: yvErr } = await supabase.from('year_volunteers').insert({
-              challenge_year_id: selectedYear.id,
-              volunteer_id: vol.id,
-              category: r.category || 'student',
-              admission_no: r.admission_no || null,
-              class_name: r.class_name || null,
-              department: r.department || null,
-            });
-            if (yvErr) throw yvErr;
-          }
-          ok++;
-        } else {
-          const { error: cErr } = await supabase.from('customers').insert({
+          const volPayload = batch.map((r) => ({
             full_name: r.full_name,
             phone: r.phone || null,
             place: r.place || null,
-          });
+          }));
+
+          const { data: vols, error: vErr } = await supabase
+            .from('volunteers')
+            .insert(volPayload)
+            .select('id');
+
+          if (vErr || !vols) throw vErr || new Error('Volunteer batch insert failed');
+
+          if (selectedYear?.id) {
+            const yvPayload = vols.map((v, idx) => ({
+              challenge_year_id: selectedYear.id,
+              volunteer_id: v.id,
+              category: batch[idx].category || 'student',
+              admission_no: batch[idx].admission_no || null,
+              class_name: batch[idx].class_name || null,
+              department: batch[idx].department || null,
+            }));
+
+            const { error: yvErr } = await supabase.from('year_volunteers').insert(yvPayload);
+            if (yvErr) throw yvErr;
+          }
+          ok += batch.length;
+        } else {
+          const custPayload = batch.map((r) => ({
+            full_name: r.full_name,
+            phone: r.phone || null,
+            place: r.place || null,
+          }));
+          const { error: cErr } = await supabase.from('customers').insert(custPayload);
           if (cErr) throw cErr;
-          ok++;
+          ok += batch.length;
         }
       } catch (err: unknown) {
-        fail++;
+        fail += batch.length;
         lastError = err instanceof Error ? err.message : String((err as { message?: string })?.message || 'Error');
       }
     }
 
     await qc.invalidateQueries();
     setResult({ ok, fail, error: lastError || undefined });
+    setProgress('');
     setImporting(false);
     if (fail === 0) setRows([]);
   };
@@ -191,7 +201,6 @@ export function BulkPeopleImport() {
               ))}
             </div>
 
-            {/* Step 1: Download Template */}
             <div className="p-3.5 rounded-2xl bg-sky-50/70 border border-sky-100 space-y-2">
               <p className="text-xs font-bold text-slate-800">Step 1: Download Template</p>
               <p className="text-[11px] text-slate-600">
@@ -208,7 +217,6 @@ export function BulkPeopleImport() {
               </button>
             </div>
 
-            {/* Step 2: Upload Filled File */}
             <div className="p-3.5 rounded-2xl bg-emerald-50/60 border border-emerald-100 space-y-2">
               <p className="text-xs font-bold text-slate-800">Step 2: Upload Filled Excel / CSV</p>
               <label className="w-full py-3 px-4 rounded-xl bg-white border border-dashed border-emerald-300 text-emerald-800 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer hover:bg-emerald-50">
@@ -277,7 +285,7 @@ export function BulkPeopleImport() {
               className="w-full py-3.5 rounded-full bg-gradient-to-r from-[#262254] via-[#1c4b82] to-[#0284c7] text-white font-bold text-sm shadow-lg flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
             >
               {importing && <Loader2 className="w-4 h-4 animate-spin" />}
-              <span>{importing ? 'Importing...' : `Import ${rows.length} ${mode}`}</span>
+              <span>{importing ? `Importing ${progress}...` : `Import ${rows.length} ${mode}`}</span>
             </button>
           </div>
         </div>
