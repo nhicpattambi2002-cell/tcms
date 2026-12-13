@@ -125,7 +125,7 @@ export function AppLayout() {
       {isReadOnlyYear && (
         <div className="print:hidden bg-amber-100 border-b border-amber-200 px-4 py-1.5 text-xs font-semibold text-amber-900 flex items-center justify-center gap-1.5">
           <Archive className="w-3.5 h-3.5" />
-          Archived Year ({selectedYear?.year_name}) â€” Read-Only Mode
+          Archived Year ({selectedYear?.year_name}) — Read-Only Mode
         </div>
       )}
 

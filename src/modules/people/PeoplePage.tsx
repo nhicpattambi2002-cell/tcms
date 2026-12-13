@@ -390,7 +390,7 @@ export function PeoplePage() {
     return <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${map[cat]}`}>{label}</span>;
   };
 
-  const fmtCur = (n: number | undefined) => `â‚¹${Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+  const fmtCur = (n: number | undefined) => `₹${Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
   const fmtQty = (n: number | undefined) => Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 3 });
 
   const activeVolStat = viewVol ? volStatsMap.get(viewVol.id) : undefined;
@@ -528,7 +528,7 @@ export function PeoplePage() {
                         <td className="py-3 px-4">
                           <div className="font-semibold text-slate-900">{yv.volunteer.full_name}</div>
                           <div className="text-xs text-slate-400">
-                            {yv.volunteer.volunteer_code} {yv.class_name ? `â€¢ ${yv.class_name}` : ''}
+                            {yv.volunteer.volunteer_code} {yv.class_name ? `• ${yv.class_name}` : ''}
                           </div>
                         </td>
                         <td className="py-3 px-4">{categoryBadge(yv.category)}</td>
@@ -595,7 +595,7 @@ export function PeoplePage() {
                           <div className="text-xs text-slate-400">{c.customer_code}</div>
                         </td>
                         <td className="py-3 px-4 text-xs text-slate-600">
-                          <div>{c.phone || 'â€”'}</div>
+                          <div>{c.phone || '—'}</div>
                           <div className="text-slate-400">{c.place || ''}</div>
                         </td>
                         <td className="py-3 px-4 text-right">{fmtQty(cs?.total_quantity)}</td>
@@ -711,7 +711,7 @@ export function PeoplePage() {
                   <div key={v.id} className="flex items-center justify-between p-3 rounded-xl border border-slate-200">
                     <div>
                       <p className="font-semibold text-sm">{v.full_name}</p>
-                      <p className="text-xs text-slate-500">{v.volunteer_code} â€¢ {v.phone || 'No phone'}</p>
+                      <p className="text-xs text-slate-500">{v.volunteer_code} • {v.phone || 'No phone'}</p>
                     </div>
                     <button
                       disabled={enrollExistingMutation.isPending}
@@ -760,7 +760,7 @@ export function PeoplePage() {
                   {duplicatePhoneMatches.map((m) => (
                     <div key={m.id} className="bg-white px-2.5 py-1 rounded border border-amber-200 flex justify-between">
                       <span>{m.full_name} ({m.customer_code})</span>
-                      <span className="text-slate-500">{m.place || 'â€”'}</span>
+                      <span className="text-slate-500">{m.place || '—'}</span>
                     </div>
                   ))}
                   <label className="flex items-center gap-2 text-amber-900 pt-1">
