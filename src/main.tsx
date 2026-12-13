@@ -8,15 +8,6 @@ import { initOfflineSync } from './lib/offlineQueue';
 import App from './App';
 import './index.css';
 
-// Reload at most ONCE on chunk preload error to prevent infinite refresh loops
-window.addEventListener('vite:preloadError', (event) => {
-  event.preventDefault();
-  const key = 'tcms_preload_reloaded';
-  if (!sessionStorage.getItem(key)) {
-    sessionStorage.setItem(key, '1');
-    window.location.reload();
-  }
-});
 
 initOfflineSync();
 
