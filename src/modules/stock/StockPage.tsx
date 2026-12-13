@@ -89,7 +89,7 @@ export function StockPage() {
     () => sales.reduce((acc, s) => acc + Number(s.quantity ?? 0), 0),
     [sales]
   );
-  const balanceStock = Math.max(0, totalPurchased - totalSold);
+  const balanceStock = totalPurchased - totalSold;
 
   const addPurchaseMutation = useMutation({
     mutationFn: async () => {
@@ -176,11 +176,46 @@ export function StockPage() {
           <p className="text-[11px] font-semibold text-sky-800">Total Sold</p>
           <p className="text-xl font-black text-sky-700 mt-0.5">{totalSold} kg</p>
         </div>
-        <div className="bg-emerald-50/70 rounded-2xl p-3.5 border border-emerald-200">
-          <p className="text-[11px] font-semibold text-emerald-800">Balance Stock</p>
-          <p className="text-xl font-black text-emerald-700 mt-0.5">{balanceStock} kg</p>
+        <div className={`rounded-2xl p-3.5 border ${balanceStock < 0 ? "bg-red-50/80 border-red-200" : "bg-emerald-50/70 border-emerald-200"}`}>
+          <p className={`text-[11px] font-semibold ${balanceStock < 0 ? "text-red-800" : "text-emerald-800"}`}>Balance Stock</p>
+          <p className={`text-xl font-black mt-0.5 ${balanceStock < 0 ? "text-red-600" : "text-emerald-700"}`}>{balanceStock}</p>
         </div>
       </div>
+
+      {/* Product-wise Current Stock Status */}
+      {instStock.length > 0 && (
+        <div className="bg-white rounded-[24px] border border-sky-100 p-4 shadow-xs overflow-x-auto">
+          <h2 className="text-sm font-extrabold text-[#1e2952] mb-2.5">Current Stock Status (Product-wise)</h2>
+          <table className="w-full text-left text-xs">
+            <thead className="bg-slate-50 text-[10px] uppercase text-slate-500">
+              <tr>
+                <th className="py-2 px-3">Product</th>
+                <th className="py-2 px-3 text-right">Purchased</th>
+                <th className="py-2 px-3 text-right">Sold</th>
+                <th className="py-2 px-3 text-right">Balance</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {instStock.map((prod) => {
+                const pid = prod.product_id || prod.id;
+                const pur = purchases.filter((x) => x.product_id === pid).reduce((a, b) => a + Number(b.quantity ?? 0), 0);
+                const sld = sales.filter((x) => x.product_id === pid).reduce((a, b) => a + Number(b.quantity ?? 0), 0);
+                const bal = pur - sld;
+                return (
+                  <tr key={pid}>
+                    <td className="py-2.5 px-3 font-bold text-slate-800">{prod.product_name}</td>
+                    <td className="py-2.5 px-3 text-right font-semibold">{pur}</td>
+                    <td className="py-2.5 px-3 text-right font-semibold text-sky-700">{sld}</td>
+                    <td className={`py-2.5 px-3 text-right font-black ${bal < 0 ? 'text-red-600' : 'text-emerald-700'}`}>
+                      {bal}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       {msg && (
         <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2">
