@@ -5,9 +5,11 @@ const CACHE_KEY = 'tcms_offline_query_cache_v1';
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      staleTime: 1000 * 60 * 5,       // 5 mins: no redundant refetching / zero lag
-      gcTime: 1000 * 60 * 60 * 24,    // 24 hours in memory
-      refetchOnWindowFocus: false,
+      staleTime: 0,                   // Always sync latest data from Supabase in background
+      gcTime: 1000 * 60 * 60 * 24,    // Keep in memory for 24 hours (instant UI + offline)
+      refetchOnWindowFocus: true,     // Auto-update when switching back to computer/phone
+      refetchOnReconnect: true,       // Auto-update when internet comes back
+      refetchInterval: 15000,         // Live refresh every 15 seconds
       retry: 1,
       networkMode: 'offlineFirst',
     },
@@ -17,13 +19,13 @@ export const queryClient = new QueryClient({
   },
 });
 
-// Restore cached data immediately on startup (0ms load + works offline)
+// Show cached data immediately on startup (0ms load + works offline), marked stale so it refreshes in background
 try {
   const raw = localStorage.getItem(CACHE_KEY);
   if (raw) {
     const entries = JSON.parse(raw) as Array<[unknown[], unknown]>;
     for (const [key, data] of entries) {
-      queryClient.setQueryData(key, data);
+      queryClient.setQueryData(key, data, { updatedAt: 0 });
     }
   }
 } catch {
