@@ -64,7 +64,7 @@ export function MoneyPage() {
           '*, sale:sales(sale_code, final_bill_amount), customer:customers(full_name), year_volunteer:year_volunteers(volunteer:volunteers(full_name))'
         )
         .eq('challenge_year_id', selectedYear!.id)
-        .order('payment_date', { ascending: false })
+        .eq('is_void', false).order('payment_date', { ascending: false })
         .order('created_at', { ascending: false });
       if (error) throw error;
       return (data ?? []) as any[];
@@ -79,7 +79,7 @@ export function MoneyPage() {
         .from('expenses')
         .select('*')
         .eq('challenge_year_id', selectedYear!.id)
-        .order('expense_date', { ascending: false })
+        .eq('is_void', false).order('expense_date', { ascending: false })
         .order('created_at', { ascending: false });
       if (error) throw error;
       return (data ?? []) as any[];
