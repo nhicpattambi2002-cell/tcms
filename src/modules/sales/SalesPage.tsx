@@ -58,7 +58,7 @@ export function SalesPage() {
         .from('v_sales_summary')
         .select('*')
         .eq('challenge_year_id', selectedYear!.id)
-        .order('sale_date', { ascending: false })
+        .eq('status', 'active').order('sale_date', { ascending: false })
         .order('created_at', { ascending: false });
       if (error) throw error;
       return (data ?? []) as any[];
