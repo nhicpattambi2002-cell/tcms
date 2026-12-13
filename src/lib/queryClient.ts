@@ -10,7 +10,7 @@ export const queryClient = new QueryClient({
       gcTime: 1000 * 60 * 60 * 24,    // Keep in memory for 24 hours (instant UI + offline)
       refetchOnWindowFocus: true,     // Auto-update when switching back to computer/phone
       refetchOnReconnect: true,       // Auto-update when internet comes back
-      refetchInterval: 15000,         // Live refresh every 15 seconds
+      refetchInterval: false,         // Live refresh every 15 seconds
       retry: 1,
       networkMode: 'offlineFirst',
     },

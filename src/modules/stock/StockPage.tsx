@@ -110,7 +110,7 @@ export function StockPage() {
       setErr(null);
       setPQty('');
       setPSupplier('');
-      await qc.invalidateQueries();
+      qc.invalidateQueries();
     },
     onError: (e: Error) => {
       setErr(e.message);
@@ -139,7 +139,7 @@ export function StockPage() {
       setMsg('Purchase updated!');
       setErr(null);
       setEditPurchase(null);
-      await qc.invalidateQueries();
+      qc.invalidateQueries();
     },
     onError: (e: Error) => setErr(e.message),
   });
@@ -152,7 +152,7 @@ export function StockPage() {
     onSuccess: async () => {
       setMsg('Purchase entry deleted.');
       setErr(null);
-      await qc.invalidateQueries();
+      qc.invalidateQueries();
     },
     onError: (e: Error) => setErr(e.message),
   });

@@ -107,7 +107,7 @@ export function MoneyPage() {
       setCollectTarget(null);
       setPayAmount('');
       setPayRef('');
-      await qc.invalidateQueries();
+      qc.invalidateQueries();
     },
     onError: (e: Error) => {
       setErr(e.message);
@@ -136,7 +136,7 @@ export function MoneyPage() {
       setErr(null);
       setExpDesc('');
       setExpAmount('');
-      await qc.invalidateQueries();
+      qc.invalidateQueries();
     },
     onError: (e: Error) => {
       setErr(e.message);
@@ -154,7 +154,7 @@ export function MoneyPage() {
     },
     onSuccess: async () => {
       setMsg('Payment voided.');
-      await qc.invalidateQueries();
+      qc.invalidateQueries();
     },
     onError: (e: Error) => setErr(e.message),
   });
@@ -169,7 +169,7 @@ export function MoneyPage() {
     },
     onSuccess: async () => {
       setMsg('Expense removed.');
-      await qc.invalidateQueries();
+      qc.invalidateQueries();
     },
     onError: (e: Error) => setErr(e.message),
   });

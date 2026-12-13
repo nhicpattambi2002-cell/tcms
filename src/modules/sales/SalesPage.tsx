@@ -269,7 +269,7 @@ export function SalesPage() {
       setBuyerHouse('');
       setBuyerPlace('');
       setBuyerPin('');
-      await qc.invalidateQueries();
+      qc.invalidateQueries();
     },
     onError: (e: Error) => {
       setErr(e.message);
@@ -287,7 +287,7 @@ export function SalesPage() {
     },
     onSuccess: async () => {
       setMsg('Sale cancelled & stock restored.');
-      await qc.invalidateQueries();
+      qc.invalidateQueries();
     },
     onError: (e: Error) => setErr(e.message),
   });
