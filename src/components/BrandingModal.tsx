@@ -4,9 +4,10 @@ import { X, Upload, Image as ImageIcon, Smartphone, Loader2, Trash2, SlidersHori
 import { supabase } from '../lib/supabase';
 import { resizeImageToDataUrl, applyAppBranding } from '../lib/brandingUtils';
 
+export type BannerAspect = 'auto' | '16/9' | '4/3' | '1/1' | '2/1';
+
 export interface HeroConfig {
-  fit: 'cover' | 'contain';
-  height: number;
+  aspect: BannerAspect;
   posX: number;
   posY: number;
   zoom: number;
@@ -14,8 +15,7 @@ export interface HeroConfig {
 }
 
 export const DEFAULT_HERO_CONFIG: HeroConfig = {
-  fit: 'cover',
-  height: 200,
+  aspect: 'auto',
   posX: 50,
   posY: 50,
   zoom: 1,
@@ -30,6 +30,14 @@ export interface BrandingData {
   app_icon_url?: string | null;
   hero_config?: Partial<HeroConfig> | null;
 }
+
+const ASPECT_OPTIONS: { id: BannerAspect; label: string }[] = [
+  { id: 'auto', label: 'Full Poster' },
+  { id: '16/9', label: '16:9 Wide' },
+  { id: '4/3', label: '4:3' },
+  { id: '1/1', label: '1:1 Square' },
+  { id: '2/1', label: '2:1 Slim' },
+];
 
 interface Props {
   initial: BrandingData | null;
@@ -140,7 +148,7 @@ export function BrandingModal({ initial, onClose }: Props) {
           </div>
         </div>
 
-        {/* 1. Hero Banner Photo + Size & Crop Position Controls */}
+        {/* 1. Hero Banner Photo (Exact WYSIWYG Preview) */}
         <div className="p-3.5 rounded-2xl bg-sky-50/60 border border-sky-100 space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
@@ -155,21 +163,23 @@ export function BrandingModal({ initial, onClose }: Props) {
 
           {heroUrl && (
             <>
-              {/* Live Preview Box */}
               <div
                 className="relative w-full overflow-hidden rounded-2xl border border-sky-200 bg-white"
-                style={{ height: `${cfg.height}px` }}
+                style={cfg.aspect === 'auto' ? undefined : { aspectRatio: cfg.aspect }}
               >
                 <img
                   src={heroUrl}
                   alt="Banner Preview"
-                  className="w-full h-full transition-all duration-100"
-                  style={{
-                    objectFit: cfg.fit,
-                    objectPosition: `${cfg.posX}% ${cfg.posY}%`,
-                    transform: `scale(${cfg.zoom})`,
-                    transformOrigin: `${cfg.posX}% ${cfg.posY}%`,
-                  }}
+                  className={cfg.aspect === 'auto' ? 'w-full h-auto block' : 'w-full h-full object-cover'}
+                  style={
+                    cfg.aspect === 'auto'
+                      ? undefined
+                      : {
+                          objectPosition: `${cfg.posX}% ${cfg.posY}%`,
+                          transform: `scale(${cfg.zoom})`,
+                          transformOrigin: `${cfg.posX}% ${cfg.posY}%`,
+                        }
+                  }
                 />
                 {cfg.showOverlay && (
                   <div className="absolute top-2.5 right-2.5 bg-white/90 rounded-xl px-2.5 py-1.5 flex items-center gap-1.5 shadow-sm border border-sky-100 max-w-[70%]">
@@ -182,96 +192,78 @@ export function BrandingModal({ initial, onClose }: Props) {
                 )}
               </div>
 
-              {/* Adjustment Controls */}
               <div className="bg-white rounded-xl p-3 border border-sky-100 space-y-2.5 text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-slate-700 flex items-center gap-1">
-                    <SlidersHorizontal className="w-3.5 h-3.5 text-sky-600" /> Size &amp; Area Select
-                  </span>
-                  <div className="flex rounded-lg overflow-hidden border border-sky-200">
+                <span className="font-bold text-slate-700 flex items-center gap-1">
+                  <SlidersHorizontal className="w-3.5 h-3.5 text-sky-600" /> Banner Frame Size
+                </span>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {ASPECT_OPTIONS.map((opt) => (
                     <button
+                      key={opt.id}
                       type="button"
-                      onClick={() => setCfg((c) => ({ ...c, fit: 'cover' }))}
-                      className={`px-2.5 py-1 text-[11px] font-bold cursor-pointer ${
-                        cfg.fit === 'cover' ? 'bg-sky-600 text-white' : 'bg-white text-slate-600'
+                      onClick={() => setCfg((c) => ({ ...c, aspect: opt.id }))}
+                      className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer border ${
+                        cfg.aspect === opt.id
+                          ? 'bg-sky-600 text-white border-sky-600'
+                          : 'bg-white text-slate-600 border-sky-200 hover:bg-sky-50'
                       }`}
                     >
-                      Crop / Fill
+                      {opt.label}
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => setCfg((c) => ({ ...c, fit: 'contain', zoom: 1 }))}
-                      className={`px-2.5 py-1 text-[11px] font-bold cursor-pointer ${
-                        cfg.fit === 'contain' ? 'bg-sky-600 text-white' : 'bg-white text-slate-600'
-                      }`}
-                    >
-                      Full Fit
-                    </button>
-                  </div>
+                  ))}
                 </div>
 
-                <div>
-                  <div className="flex justify-between text-[11px] text-slate-600 mb-0.5">
-                    <span>Banner Height</span>
-                    <span className="font-bold">{cfg.height}px</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={130}
-                    max={420}
-                    step={5}
-                    value={cfg.height}
-                    onChange={(e) => setCfg((c) => ({ ...c, height: Number(e.target.value) }))}
-                    className="w-full accent-sky-600"
-                  />
-                </div>
-
-                <div>
-                  <div className="flex justify-between text-[11px] text-slate-600 mb-0.5">
-                    <span>Zoom</span>
-                    <span className="font-bold">{Math.round(cfg.zoom * 100)}%</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={1}
-                    max={2.5}
-                    step={0.05}
-                    value={cfg.zoom}
-                    onChange={(e) => setCfg((c) => ({ ...c, zoom: Number(e.target.value) }))}
-                    className="w-full accent-sky-600"
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <div className="flex justify-between text-[11px] text-slate-600 mb-0.5">
-                      <span>Left ↔ Right</span>
-                      <span className="font-bold">{cfg.posX}%</span>
+                {cfg.aspect !== 'auto' && (
+                  <>
+                    <div>
+                      <div className="flex justify-between text-[11px] text-slate-600 mb-0.5">
+                        <span>Zoom</span>
+                        <span className="font-bold">{Math.round(cfg.zoom * 100)}%</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={1}
+                        max={2.5}
+                        step={0.05}
+                        value={cfg.zoom}
+                        onChange={(e) => setCfg((c) => ({ ...c, zoom: Number(e.target.value) }))}
+                        className="w-full accent-sky-600"
+                      />
                     </div>
-                    <input
-                      type="range"
-                      min={0}
-                      max={100}
-                      value={cfg.posX}
-                      onChange={(e) => setCfg((c) => ({ ...c, posX: Number(e.target.value) }))}
-                      className="w-full accent-sky-600"
-                    />
-                  </div>
-                  <div>
-                    <div className="flex justify-between text-[11px] text-slate-600 mb-0.5">
-                      <span>Top ↕ Bottom</span>
-                      <span className="font-bold">{cfg.posY}%</span>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <div className="flex justify-between text-[11px] text-slate-600 mb-0.5">
+                          <span>Left ↔ Right</span>
+                          <span className="font-bold">{cfg.posX}%</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0}
+                          max={100}
+                          value={cfg.posX}
+                          onChange={(e) => setCfg((c) => ({ ...c, posX: Number(e.target.value) }))}
+                          className="w-full accent-sky-600"
+                        />
+                      </div>
+                      <div>
+                        <div className="flex justify-between text-[11px] text-slate-600 mb-0.5">
+                          <span>Top ↕ Bottom</span>
+                          <span className="font-bold">{cfg.posY}%</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0}
+                          max={100}
+                          value={cfg.posY}
+                          onChange={(e) => setCfg((c) => ({ ...c, posY: Number(e.target.value) }))}
+                          className="w-full accent-sky-600"
+                        />
+                      </div>
                     </div>
-                    <input
-                      type="range"
-                      min={0}
-                      max={100}
-                      value={cfg.posY}
-                      onChange={(e) => setCfg((c) => ({ ...c, posY: Number(e.target.value) }))}
-                      className="w-full accent-sky-600"
-                    />
-                  </div>
-                </div>
+                  </>
+                )}
 
                 <label className="flex items-center justify-between pt-1 border-t border-slate-100 cursor-pointer">
                   <span className="text-[11px] font-semibold text-slate-700">Show Title Box on Banner</span>
@@ -315,7 +307,7 @@ export function BrandingModal({ initial, onClose }: Props) {
           </div>
         </div>
 
-        {/* 3. App Install Icon (PWA) */}
+        {/* 3. App Install Icon */}
         <div className="p-3.5 rounded-2xl bg-emerald-50/50 border border-emerald-100 space-y-2.5">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">

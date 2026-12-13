@@ -93,20 +93,26 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-5">
-      {/* 0. Hero Banner & Logo Section */}
+      {/* 0. Hero Banner & Logo Section (Matches Preview 1:1) */}
       <div className="relative rounded-[28px] overflow-hidden bg-gradient-to-br from-[#dff3fd] via-white to-[#eef8ff] border border-sky-100 shadow-sm">
         {branding?.hero_image_url ? (
-          <div className="relative w-full overflow-hidden bg-white" style={{ height: `${heroCfg.height}px` }}>
+          <div
+            className="relative w-full overflow-hidden bg-white"
+            style={heroCfg.aspect === 'auto' ? undefined : { aspectRatio: heroCfg.aspect }}
+          >
             <img
               src={branding.hero_image_url}
               alt="Campaign Banner"
-              className="w-full h-full"
-              style={{
-                objectFit: heroCfg.fit,
-                objectPosition: `${heroCfg.posX}% ${heroCfg.posY}%`,
-                transform: `scale(${heroCfg.zoom})`,
-                transformOrigin: `${heroCfg.posX}% ${heroCfg.posY}%`,
-              }}
+              className={heroCfg.aspect === 'auto' ? 'w-full h-auto block' : 'w-full h-full object-cover'}
+              style={
+                heroCfg.aspect === 'auto'
+                  ? undefined
+                  : {
+                      objectPosition: `${heroCfg.posX}% ${heroCfg.posY}%`,
+                      transform: `scale(${heroCfg.zoom})`,
+                      transformOrigin: `${heroCfg.posX}% ${heroCfg.posY}%`,
+                    }
+              }
             />
             {heroCfg.showOverlay && (branding.logo_url || branding.institution_name) && (
               <div className="absolute top-3 right-3 bg-white/90 backdrop-blur-sm rounded-2xl px-3 py-2 flex items-center gap-2 shadow-sm border border-sky-100 max-w-[70%]">
