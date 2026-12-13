@@ -1,3 +1,4 @@
+import { queueOfflineSale } from '../../lib/offlineQueue';
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -238,7 +239,7 @@ export function SalesPage() {
 
       const clientReqId = crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
 
-      const { data: saleId, error } = await supabase.rpc('record_sale', {
+      const rpcParams = {
         p_challenge_year_id: selectedYear.id,
         p_year_volunteer_id: yearVolId,
         p_customer_id: finalCustomerId,
@@ -253,10 +254,25 @@ export function SalesPage() {
         p_transaction_ref: null,
         p_remarks: isCreditSale ? 'Credit Sale' : null,
         p_client_request_id: clientReqId,
-      });
+      };
 
-      if (error) throw error;
-      return saleId as string;
+      if (!navigator.onLine) {
+        queueOfflineSale(rpcParams);
+        return 'OFFLINE_QUEUED';
+      }
+
+      try {
+        const { data: saleId, error } = await supabase.rpc('record_sale', rpcParams);
+        if (error) throw error;
+        return saleId as string;
+      } catch (err: any) {
+        const errMsg = String(err?.message || '').toLowerCase();
+        if (!navigator.onLine || errMsg.includes('failed to fetch') || errMsg.includes('network')) {
+          queueOfflineSale(rpcParams);
+          return 'OFFLINE_QUEUED';
+        }
+        throw err;
+      }
     },
     onSuccess: async () => {
       setMsg('Sale saved successfully!');
