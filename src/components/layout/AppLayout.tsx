@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+﻿import { useEffect } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -35,7 +35,7 @@ export function AppLayout() {
     queryFn: async () => {
       const { data } = await supabase
         .from('institution_settings')
-        .select('institution_name, app_subtitle, hero_image_url, logo_url, app_icon_url')
+        .select('institution_name, app_subtitle, hero_image_url, logo_url, app_icon_url, hero_config')
         .eq('id', 1)
         .single();
       return data as BrandingData | null;
@@ -125,7 +125,7 @@ export function AppLayout() {
       {isReadOnlyYear && (
         <div className="print:hidden bg-amber-100 border-b border-amber-200 px-4 py-1.5 text-xs font-semibold text-amber-900 flex items-center justify-center gap-1.5">
           <Archive className="w-3.5 h-3.5" />
-          Archived Year ({selectedYear?.year_name}) — Read-Only Mode
+          Archived Year ({selectedYear?.year_name}) â€” Read-Only Mode
         </div>
       )}
 
