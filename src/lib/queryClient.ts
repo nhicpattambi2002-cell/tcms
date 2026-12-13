@@ -1,11 +1,12 @@
 import { QueryClient } from '@tanstack/react-query';
 
-const CACHE_KEY = 'tcms_offline_query_cache_v1';
+const CACHE_KEY = 'tcms_offline_query_cache_v2';
 
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      staleTime: 0,                   // Always sync latest data from Supabase in background
+      staleTime: 0,
+      refetchOnMount: 'always',                   // Always sync latest data from Supabase in background
       gcTime: 1000 * 60 * 60 * 24,    // Keep in memory for 24 hours (instant UI + offline)
       refetchOnWindowFocus: true,     // Auto-update when switching back to computer/phone
       refetchOnReconnect: true,       // Auto-update when internet comes back
