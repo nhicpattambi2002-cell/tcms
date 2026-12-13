@@ -44,7 +44,7 @@ export function SalesPage() {
   const [quantity, setQuantity] = useState('1');
   const [priceProvided, setPriceProvided] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('cash');
-  const [collectionChannel, setCollectionChannel] = useState('volunteer');
+  const [collectionChannel, setCollectionChannel] = useState('institution');
 
   // List search & feedback
   const [listSearch, setListSearch] = useState('');
