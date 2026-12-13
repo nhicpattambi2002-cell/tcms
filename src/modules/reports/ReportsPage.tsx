@@ -138,6 +138,17 @@ export function ReportsPage() {
     },
   });
 
+  const { data: custDetails = [] } = useQuery({
+    queryKey: ['rep_cust_details'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('customers')
+        .select('id, full_name, phone, house_name, place, pin_code');
+      if (error) throw error;
+      return (data ?? []) as any[];
+    },
+  });
+
   const { data: custFin = [] } = useQuery({
     queryKey: ['rep_cust_fin', yearId],
     enabled: Boolean(yearId),
@@ -277,9 +288,21 @@ export function ReportsPage() {
   }, [enrichedVols, search, catFilter, rankBy]);
 
   const filteredCusts = useMemo(() => {
+    const map = new Map<string, any>();
+    for (const d of custDetails) map.set(d.id, d);
+    const merged = custFin.map((c) => {
+      const d = map.get(c.customer_id);
+      return {
+        ...c,
+        customer_phone: d?.phone || c.customer_phone || '',
+        house_name: d?.house_name || '',
+        customer_place: d?.place || c.customer_place || '',
+        pin_code: d?.pin_code || '',
+      };
+    });
     const q = search.trim().toLowerCase();
-    return custFin.filter((c) => !q || [c.customer_name, c.customer_phone, c.customer_place].some((x) => String(x || '').toLowerCase().includes(q)));
-  }, [custFin, search]);
+    return merged.filter((c) => !q || [c.customer_name, c.customer_phone, c.house_name, c.customer_place, c.pin_code].some((x) => String(x || '').toLowerCase().includes(q)));
+  }, [custFin, custDetails, search]);
 
   const extraSales = useMemo(
     () => filteredSales.filter((s) => Number(s.extra_contribution || 0) > 0),
@@ -336,12 +359,14 @@ export function ReportsPage() {
     }
     if (tab === 'customer') {
       return {
-        title: 'Customer Report',
-        headers: ['Customer', 'Phone', 'Place', 'Total Bill', 'Paid', 'Pending'],
+        title: 'Buyers Full Report',
+        headers: ['Buyer Name', 'Phone', 'House Name', 'Place', 'PIN Code', 'Total Bill', 'Paid', 'Pending'],
         rows: filteredCusts.map((c) => [
           c.customer_name,
           c.customer_phone || '',
+          c.house_name || '',
           c.customer_place || '',
+          c.pin_code || '',
           c.total_bill_value ?? 0,
           c.total_paid ?? 0,
           c.balance_due ?? c.pending_amount ?? 0,
@@ -806,7 +831,7 @@ export function ReportsPage() {
             <thead className="bg-slate-50 text-[10px] uppercase text-slate-500">
               <tr>
                 <th className="py-2.5 px-3">Buyer (Click for purchases)</th>
-                <th className="py-2.5 px-3">Phone / Place</th>
+                <th className="py-2.5 px-3">Phone</th><th className="py-2.5 px-3">Address (House, Place, PIN)</th>
                 <th className="py-2.5 px-3 text-right">Total Bill</th>
                 <th className="py-2.5 px-3 text-right">Paid</th>
                 <th className="py-2.5 px-3 text-right">Pending</th>
@@ -822,7 +847,7 @@ export function ReportsPage() {
                   <td className="py-2.5 px-3 font-bold text-sky-800 flex items-center gap-1">
                     {c.customer_name} <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
                   </td>
-                  <td className="py-2.5 px-3 text-slate-500">{[c.customer_phone, c.customer_place].filter(Boolean).join(' • ') || '—'}</td>
+                  <td className="py-2.5 px-3 font-semibold text-slate-700">{c.customer_phone || '—'}</td><td className="py-2.5 px-3 text-slate-500">{[c.house_name, c.customer_place, c.pin_code].filter(Boolean).join(', ') || '—'}</td>
                   <td className="py-2.5 px-3 text-right font-extrabold">{fmtCur(c.total_bill_value)}</td>
                   <td className="py-2.5 px-3 text-right font-bold text-emerald-700">{fmtCur(c.total_paid)}</td>
                   <td className="py-2.5 px-3 text-right font-bold text-amber-700">{fmtCur(c.balance_due ?? c.pending_amount ?? 0)}</td>
