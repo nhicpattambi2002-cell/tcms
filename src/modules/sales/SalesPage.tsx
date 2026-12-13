@@ -29,7 +29,9 @@ export function SalesPage() {
   const [selectedCustomerId, setSelectedCustomerId] = useState('');
   const [buyerName, setBuyerName] = useState('');
   const [buyerPhone, setBuyerPhone] = useState('');
+  const [buyerHouse, setBuyerHouse] = useState('');
   const [buyerPlace, setBuyerPlace] = useState('');
+  const [buyerPin, setBuyerPin] = useState('');
   const [showBuyerDrop, setShowBuyerDrop] = useState(false);
 
   // 2. C/O Seller (with live autocomplete)
@@ -119,8 +121,9 @@ export function SalesPage() {
       .filter((c) => {
         const name = (c.full_name || '').toLowerCase();
         const phone = (c.phone || '').toLowerCase();
+        const house = (c.house_name || '').toLowerCase();
         const place = (c.place || '').toLowerCase();
-        return name.includes(q) || phone.includes(q) || place.includes(q);
+        return name.includes(q) || phone.includes(q) || house.includes(q) || place.includes(q);
       })
       .slice(0, 10);
   }, [customers, buyerName]);
@@ -172,6 +175,15 @@ export function SalesPage() {
   const originalPrice = qtyNum * unitSell;
   const baseProfit = qtyNum * unitProfit;
 
+  // Auto-fill default amount whenever product or quantity changes
+  useEffect(() => {
+    if (originalPrice > 0) {
+      setPriceProvided(String(originalPrice));
+    } else {
+      setPriceProvided('');
+    }
+  }, [originalPrice]);
+
   const providedNum = Math.max(0, Number(priceProvided) || 0);
   const isCreditSale = providedNum === 0 && qtyNum > 0;
   const extraContribution = providedNum > originalPrice ? providedNum - originalPrice : 0;
@@ -195,7 +207,9 @@ export function SalesPage() {
             .insert({
               full_name: trimmedName,
               phone: buyerPhone.trim() || null,
+              house_name: buyerHouse.trim() || null,
               place: buyerPlace.trim() || null,
+              pin_code: buyerPin.trim() || null,
               created_by: user?.id,
             })
             .select('id')
@@ -249,11 +263,13 @@ export function SalesPage() {
       setMsg('Sale saved successfully!');
       setErr(null);
       setQuantity('1');
-      setPriceProvided('');
+      setPriceProvided(unitSell > 0 ? String(unitSell) : '');
       setSelectedCustomerId('');
       setBuyerName('');
       setBuyerPhone('');
+      setBuyerHouse('');
       setBuyerPlace('');
+      setBuyerPin('');
       await qc.invalidateQueries();
     },
     onError: (e: Error) => {
@@ -385,7 +401,7 @@ export function SalesPage() {
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div className="relative">
                   <input
                     value={buyerName}
@@ -409,15 +425,17 @@ export function SalesPage() {
                             setSelectedCustomerId(c.id);
                             setBuyerName(c.full_name || '');
                             setBuyerPhone(c.phone || '');
+                            setBuyerHouse(c.house_name || '');
                             setBuyerPlace(c.place || '');
+                            setBuyerPin(c.pin_code || '');
                             setShowBuyerDrop(false);
                           }}
                           className="w-full text-left px-3 py-2 hover:bg-sky-50 text-xs cursor-pointer"
                         >
                           <p className="font-bold text-slate-800">{c.full_name}</p>
-                          {(c.phone || c.place) && (
+                          {(c.house_name || c.place || c.phone) && (
                             <p className="text-[10px] text-slate-500">
-                              {[c.phone, c.place].filter(Boolean).join(' • ')}
+                              {[c.house_name, c.place, c.phone].filter(Boolean).join(' • ')}
                             </p>
                           )}
                         </button>
@@ -432,10 +450,25 @@ export function SalesPage() {
                   placeholder="Phone (Optional)"
                   className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-sky-400"
                 />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <input
+                  value={buyerHouse}
+                  onChange={(e) => setBuyerHouse(e.target.value)}
+                  placeholder="House Name (Optional)"
+                  className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-sky-400"
+                />
                 <input
                   value={buyerPlace}
                   onChange={(e) => setBuyerPlace(e.target.value)}
                   placeholder="Place (Optional)"
+                  className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-sky-400"
+                />
+                <input
+                  value={buyerPin}
+                  onChange={(e) => setBuyerPin(e.target.value)}
+                  placeholder="PIN Code (Optional)"
                   className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-sky-400"
                 />
               </div>
