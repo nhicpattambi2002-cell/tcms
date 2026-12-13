@@ -1,4 +1,6 @@
+import { useEffect } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import {
   ChevronLeft,
   Coffee,
@@ -7,8 +9,11 @@ import {
   Archive,
   Plus,
 } from 'lucide-react';
+import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../context/AuthContext';
 import { useYear } from '../../context/YearContext';
+import { applyAppBranding } from '../../lib/brandingUtils';
+import type { BrandingData } from '../BrandingModal';
 
 const PAGE_TITLES: Record<string, string> = {
   '/people': 'Volunteers & Customers',
@@ -25,22 +30,50 @@ export function AppLayout() {
   const location = useLocation();
   const navigate = useNavigate();
 
+  const { data: branding } = useQuery({
+    queryKey: ['institution_settings'],
+    queryFn: async () => {
+      const { data } = await supabase
+        .from('institution_settings')
+        .select('institution_name, app_subtitle, hero_image_url, logo_url, app_icon_url')
+        .eq('id', 1)
+        .single();
+      return data as BrandingData | null;
+    },
+  });
+
+  useEffect(() => {
+    if (branding) {
+      applyAppBranding(
+        branding.institution_name || 'TCMS',
+        branding.app_icon_url || branding.logo_url
+      );
+    }
+  }, [branding]);
+
   const isHome = location.pathname === '/';
   const pageTitle = PAGE_TITLES[location.pathname] ?? 'TCMS';
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-[#e8f6fd] via-[#f4faff] to-[#eef7fc] text-slate-900">
-      {/* Top App Bar (No Sidebar) */}
       <header className="print:hidden sticky top-0 z-30 bg-[#eef8fd]/90 backdrop-blur-md border-b border-sky-100/80">
         <div className="max-w-3xl mx-auto px-4 h-15 flex items-center justify-between gap-2">
           {isHome ? (
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-2xl bg-gradient-to-br from-[#1e2952] to-[#0284c7] flex items-center justify-center shadow-sm">
-                <Coffee className="w-5 h-5 text-white" />
-              </div>
+              {branding?.logo_url ? (
+                <img
+                  src={branding.logo_url}
+                  alt="Logo"
+                  className="w-9 h-9 rounded-xl object-contain bg-white p-0.5 border border-sky-100 shadow-2xs"
+                />
+              ) : (
+                <div className="w-9 h-9 rounded-2xl bg-gradient-to-br from-[#1e2952] to-[#0284c7] flex items-center justify-center shadow-sm">
+                  <Coffee className="w-5 h-5 text-white" />
+                </div>
+              )}
               <div>
                 <p className="font-extrabold text-sm tracking-tight text-[#1e2952] leading-tight">
-                  TCMS
+                  {branding?.institution_name || 'TCMS'}
                 </p>
                 <p className="text-[11px] text-sky-700 font-medium">
                   {profile?.full_name}
@@ -96,12 +129,10 @@ export function AppLayout() {
         </div>
       )}
 
-      {/* Centered Mobile-First App Container */}
       <main className={`mx-auto px-4 pt-4 pb-24 ${isHome ? 'max-w-xl' : 'max-w-5xl'}`}>
         <Outlet />
       </main>
 
-      {/* Floating Bottom CTA Pill (on Home) */}
       {isHome && !isReadOnlyYear && (
         <div className="print:hidden fixed bottom-4 inset-x-0 z-30 flex justify-center px-4 pointer-events-none">
           <button

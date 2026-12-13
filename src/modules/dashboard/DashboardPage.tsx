@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -13,15 +13,30 @@ import {
   Zap,
   Loader2,
   Award,
+  Camera,
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useYear } from '../../context/YearContext';
+import { BrandingModal, type BrandingData } from '../../components/BrandingModal';
 import type { DashboardOverview } from '../../types/reports';
 import type { VolunteerFinancialSummary } from '../../types/money';
 
 export function DashboardPage() {
   const navigate = useNavigate();
   const { selectedYear } = useYear();
+  const [showBranding, setShowBranding] = useState(false);
+
+  const { data: branding } = useQuery({
+    queryKey: ['institution_settings'],
+    queryFn: async () => {
+      const { data } = await supabase
+        .from('institution_settings')
+        .select('institution_name, app_subtitle, hero_image_url, logo_url, app_icon_url')
+        .eq('id', 1)
+        .single();
+      return data as BrandingData | null;
+    },
+  });
 
   const { data: overview, isLoading } = useQuery({
     queryKey: ['dashboard_overview', selectedYear?.id],
@@ -72,6 +87,58 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-5">
+      {/* 0. Hero Banner & Logo Section (Uploadable right here) */}
+      <div className="relative rounded-[28px] overflow-hidden bg-gradient-to-br from-[#dff3fd] via-white to-[#eef8ff] border border-sky-100 shadow-sm">
+        {branding?.hero_image_url ? (
+          <div className="relative">
+            <img
+              src={branding.hero_image_url}
+              alt="Campaign Banner"
+              className="w-full h-44 sm:h-52 object-cover"
+            />
+            {(branding.logo_url || branding.institution_name) && (
+              <div className="absolute top-3 right-3 bg-white/90 backdrop-blur-sm rounded-2xl px-3 py-2 flex items-center gap-2 shadow-sm border border-sky-100 max-w-[70%]">
+                {branding.logo_url && (
+                  <img src={branding.logo_url} alt="Logo" className="w-9 h-9 object-contain shrink-0" />
+                )}
+                <div className="min-w-0">
+                  <p className="font-black text-xs text-[#1e2952] truncate">
+                    {branding.institution_name || 'TCMS'}
+                  </p>
+                  {branding.app_subtitle && (
+                    <p className="text-[10px] text-slate-600 truncate">{branding.app_subtitle}</p>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="px-5 py-6 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              {branding?.logo_url && (
+                <img src={branding.logo_url} alt="Logo" className="w-12 h-12 object-contain rounded-xl bg-white p-1 border border-sky-100" />
+              )}
+              <div>
+                <h1 className="text-lg font-black text-[#1e2952]">
+                  {branding?.institution_name || 'Tea Challenge'}
+                </h1>
+                <p className="text-xs text-slate-500">
+                  {branding?.app_subtitle || 'Tap Edit to add Banner Photo, Logo & App Icon'}
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        <button
+          onClick={() => setShowBranding(true)}
+          className="absolute bottom-3 right-3 px-3 py-1.5 rounded-full bg-white/95 hover:bg-white text-[#1e2952] text-[11px] font-bold shadow-md border border-sky-200 flex items-center gap-1.5 cursor-pointer"
+        >
+          <Camera className="w-3.5 h-3.5 text-sky-600" />
+          <span>Edit Banner / Logo</span>
+        </button>
+      </div>
+
       {/* 1. Currently Rising Live Hero Card */}
       <div className="relative rounded-[28px] p-1.5 bg-gradient-to-b from-sky-200 via-sky-300/60 to-sky-200 shadow-lg shadow-sky-200/60">
         <div className="bg-gradient-to-br from-white via-[#f7fcff] to-[#e6f5ff] rounded-[23px] px-5 py-6 text-center space-y-2">
@@ -94,7 +161,7 @@ export function DashboardPage() {
         </div>
       </div>
 
-      {/* 2. Cream & Gold Secondary Counter Pill (Net Profit & Qty) */}
+      {/* 2. Cream & Gold Secondary Counter Pill */}
       <div className="flex flex-col items-center">
         <div className="-mb-3 z-10 px-4 py-1 rounded-full bg-sky-200/90 text-[#1e2952] text-xs font-bold shadow-2xs">
           {selectedYear?.year_name ?? 'Active Challenge'} • {fmtQty(overview?.total_qty_sold)} Sold
@@ -109,12 +176,12 @@ export function DashboardPage() {
         </div>
       </div>
 
-      {/* 3. Today's Top Performers */}
+      {/* 3. Top Performers */}
       <div className="space-y-2.5">
         <div className="flex items-center justify-between px-1">
           <h2 className="text-base font-extrabold text-amber-900">Top Performers</h2>
           <button
-            onClick={() => navigate('/reports')}
+            onClick={() => navigate('/reports?tab=ranking')}
             className="px-3.5 py-1 rounded-full bg-amber-400 hover:bg-amber-500 text-slate-900 text-xs font-bold shadow-2xs cursor-pointer"
           >
             Tap to view
@@ -130,7 +197,7 @@ export function DashboardPage() {
             {topPerformers.map((v, idx) => (
               <div
                 key={v.year_volunteer_id}
-                onClick={() => navigate('/reports')}
+                onClick={() => navigate('/reports?tab=ranking')}
                 className="bg-gradient-to-r from-[#fffcf4] to-white rounded-2xl border border-amber-100/90 px-4 py-3 flex items-center justify-between shadow-2xs cursor-pointer hover:border-amber-300 transition"
               >
                 <div className="flex items-center gap-3">
@@ -175,43 +242,12 @@ export function DashboardPage() {
 
         <div className="grid grid-cols-3 gap-3.5">
           {[
-            {
-              label: 'Sales',
-              icon: Clock,
-              to: '/sales',
-              box: 'border-purple-200 bg-purple-50/40 text-purple-600',
-            },
-            {
-              label: 'Transactions',
-              icon: ArrowLeftRight,
-              to: '/money',
-              box: 'border-sky-200 bg-sky-50/40 text-sky-600',
-              live: true,
-            },
-            {
-              label: 'Leader Board',
-              icon: Crown,
-              to: '/reports',
-              box: 'border-amber-200 bg-amber-50/40 text-amber-500',
-            },
-            {
-              label: 'Reports',
-              icon: BarChart3,
-              to: '/reports',
-              box: 'border-red-200 bg-red-50/40 text-red-500',
-            },
-            {
-              label: 'Volunteer',
-              icon: Users,
-              to: '/people',
-              box: 'border-pink-200 bg-pink-50/40 text-pink-500',
-            },
-            {
-              label: 'Stock',
-              icon: Package,
-              to: '/stock',
-              box: 'border-emerald-200 bg-emerald-50/40 text-emerald-600',
-            },
+            { label: 'Sales', icon: Clock, to: '/sales', box: 'border-purple-200 bg-purple-50/40 text-purple-600' },
+            { label: 'Transactions', icon: ArrowLeftRight, to: '/money', box: 'border-sky-200 bg-sky-50/40 text-sky-600', live: true },
+            { label: 'Leader Board', icon: Crown, to: '/reports?tab=ranking', box: 'border-amber-200 bg-amber-50/40 text-amber-500' },
+            { label: 'Top Reports', icon: BarChart3, to: '/reports?tab=top_reports', box: 'border-red-200 bg-red-50/40 text-red-500' },
+            { label: 'Volunteer', icon: Users, to: '/people', box: 'border-pink-200 bg-pink-50/40 text-pink-500' },
+            { label: 'Stock', icon: Package, to: '/stock', box: 'border-emerald-200 bg-emerald-50/40 text-emerald-600' },
           ].map(({ label, icon: Icon, to, box, live }) => (
             <button
               key={label}
@@ -234,7 +270,7 @@ export function DashboardPage() {
         </div>
       </div>
 
-      {/* 5. Quick Summary Pills (Stock & Today) */}
+      {/* 5. Today & Stock Snapshot */}
       <div className="bg-white/95 rounded-[24px] border border-sky-100 p-4 shadow-sm space-y-3">
         <div className="flex items-center justify-between">
           <span className="text-sm font-extrabold text-slate-800 flex items-center gap-1.5">
@@ -269,6 +305,10 @@ export function DashboardPage() {
           </div>
         </div>
       </div>
+
+      {showBranding && (
+        <BrandingModal initial={branding ?? null} onClose={() => setShowBranding(false)} />
+      )}
     </div>
   );
 }
