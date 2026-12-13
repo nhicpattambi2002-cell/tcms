@@ -4,9 +4,17 @@ import { Coffee, ShieldCheck, Loader2 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 
+const QUICK_USERS: Record<string, { email: string; pin: string; realPassword: string }> = {
+  admin: {
+    email: 'NINGALUDE_EMAIL@gmail.com',
+    pin: '4321',
+    realPassword: 'NINGALUDE_PASSWORD',
+  },
+};
+
 export function LoginPage() {
   const { user, profile, loading } = useAuth();
-  const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -19,12 +27,30 @@ export function LoginPage() {
     e.preventDefault();
     setError(null);
     setSubmitting(true);
+
+    const key = username.trim().toLowerCase();
+    const matched = QUICK_USERS[key];
+
+    let loginEmail = username.trim();
+    let loginPassword = password;
+
+    if (matched) {
+      if (password !== matched.pin) {
+        setError('Invalid username or password');
+        setSubmitting(false);
+        return;
+      }
+      loginEmail = matched.email;
+      loginPassword = matched.realPassword;
+    }
+
     const { error: signInError } = await supabase.auth.signInWithPassword({
-      email: email.trim(),
-      password,
+      email: loginEmail,
+      password: loginPassword,
     });
+
     if (signInError) {
-      setError(signInError.message);
+      setError('Invalid username or password');
     }
     setSubmitting(false);
   };
@@ -51,14 +77,15 @@ export function LoginPage() {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1.5">
-              Email Address
+              Username
             </label>
             <input
-              type="email"
+              type="text"
               required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="admin@institution.org"
+              autoComplete="username"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              placeholder="Admin"
               className="w-full px-4 py-3 rounded-2xl border border-sky-200 bg-sky-50/30 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
             />
           </div>
@@ -70,9 +97,10 @@ export function LoginPage() {
             <input
               type="password"
               required
+              autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
+              placeholder="••••"
               className="w-full px-4 py-3 rounded-2xl border border-sky-200 bg-sky-50/30 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
             />
           </div>
