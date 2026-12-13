@@ -10,6 +10,7 @@ type ImportMode = 'volunteers' | 'customers';
 interface ParsedRow {
   full_name: string;
   category?: string;
+  admission_no?: string;
   phone?: string;
   class_name?: string;
   department?: string;
@@ -43,10 +44,10 @@ export function BulkPeopleImport() {
     const data =
       mode === 'volunteers'
         ? [
-            { full_name: 'Muhammed Anas', category: 'student', phone: '9876543210', class_name: 'Plus Two', department: 'Humanities', place: 'Pattambi' },
-            { full_name: 'Usthad Rasheed', category: 'teacher', phone: '9847012345', class_name: '', department: 'Arabic', place: 'Kondurkara' },
-            { full_name: 'Abdul Latheef', category: 'committee', phone: '9447123456', class_name: '', department: '', place: 'Palakkad' },
-            { full_name: 'Salman Faris', category: 'public', phone: '9946098765', class_name: '', department: '', place: 'Thrithala' },
+            { full_name: 'Muhammed Anas', category: 'student', admission_no: 'AD-101', phone: '9876543210', class_name: 'Plus Two', department: 'Humanities', place: 'Pattambi' },
+            { full_name: 'Usthad Rasheed', category: 'teacher', admission_no: '', phone: '9847012345', class_name: '', department: 'Arabic', place: 'Kondurkara' },
+            { full_name: 'Abdul Latheef', category: 'committee', admission_no: '', phone: '9447123456', class_name: '', department: '', place: 'Palakkad' },
+            { full_name: 'Salman Faris', category: 'public', admission_no: '', phone: '9946098765', class_name: '', department: '', place: 'Thrithala' },
           ]
         : [
             { full_name: 'Ashraf K', phone: '9846011223', place: 'Malappuram' },
@@ -74,6 +75,7 @@ export function BulkPeopleImport() {
       .map((r) => ({
         full_name: String(r.full_name || r.name || r.Name || '').trim(),
         category: normalizeCategory(String(r.category || r.Category || 'student')),
+        admission_no: String(r.admission_no || r.ad_no || r.adno || r.admission || '').trim(),
         phone: String(r.phone || r.Phone || '').trim(),
         class_name: String(r.class_name || r.class || r.Class || '').trim(),
         department: String(r.department || r.Department || '').trim(),
@@ -113,6 +115,7 @@ export function BulkPeopleImport() {
               challenge_year_id: selectedYear.id,
               volunteer_id: vol.id,
               category: r.category || 'student',
+              admission_no: r.admission_no || null,
               class_name: r.class_name || null,
               department: r.department || null,
             });
@@ -193,7 +196,7 @@ export function BulkPeopleImport() {
               <p className="text-xs font-bold text-slate-800">Step 1: Download Template</p>
               <p className="text-[11px] text-slate-600">
                 Template download cheythu Excel-il fill cheyyuka.
-                {mode === 'volunteers' && ' Category: student, teacher, committee, public.'}
+                {mode === 'volunteers' && ' Category: student, teacher, committee, public. Students-inu admission_no kodukkam.'}
               </p>
               <button
                 type="button"
@@ -226,6 +229,7 @@ export function BulkPeopleImport() {
                       <tr>
                         <th className="py-2 px-3">Name</th>
                         {mode === 'volunteers' && <th className="py-2 px-3">Category</th>}
+                        {mode === 'volunteers' && <th className="py-2 px-3">Ad. No</th>}
                         <th className="py-2 px-3">Phone</th>
                         <th className="py-2 px-3">Place</th>
                       </tr>
@@ -235,6 +239,7 @@ export function BulkPeopleImport() {
                         <tr key={i}>
                           <td className="py-1.5 px-3 font-medium">{r.full_name}</td>
                           {mode === 'volunteers' && <td className="py-1.5 px-3 capitalize">{r.category}</td>}
+                          {mode === 'volunteers' && <td className="py-1.5 px-3 text-slate-600">{r.admission_no || '—'}</td>}
                           <td className="py-1.5 px-3 text-slate-500">{r.phone || '—'}</td>
                           <td className="py-1.5 px-3 text-slate-500">{r.place || '—'}</td>
                         </tr>
