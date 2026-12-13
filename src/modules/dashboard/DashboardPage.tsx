@@ -28,6 +28,33 @@ import type { VolunteerFinancialSummary } from '../../types/money';
 export function DashboardPage() {
   const navigate = useNavigate();
   const { selectedYear } = useYear();
+
+  const { data: totalKgSold = 0 } = useQuery({
+    queryKey: ['dash_total_kg_sold', selectedYear?.id],
+    enabled: !!selectedYear?.id,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('sales')
+        .select('quantity, product:products(*)')
+        .eq('challenge_year_id', selectedYear!.id)
+        .eq('status', 'active');
+      if (error) throw error;
+      let kg = 0;
+      for (const row of (data ?? []) as any[]) {
+        const qty = Number(row.quantity ?? 0);
+        const prod = row.product || {};
+        const label = `${prod.pack_size || ''} ${prod.product_name || prod.name || ''}`.toLowerCase();
+        const gMatch = label.match(/(\d+(?:\.\d+)?)\s*(?:g|gm|gram)\b/);
+        const kgMatch = label.match(/(\d+(?:\.\d+)?)\s*kg\b/);
+        let unitKg = 1;
+        if (gMatch) unitKg = parseFloat(gMatch[1]) / 1000;
+        else if (kgMatch) unitKg = parseFloat(kgMatch[1]);
+        else if (label.includes('half') || label.includes('500')) unitKg = 0.5;
+        kg += qty * unitKg;
+      }
+      return Number(kg.toFixed(2));
+    },
+  });
   const [showBranding, setShowBranding] = useState(false);
 
   const { data: branding } = useQuery({
@@ -182,7 +209,7 @@ export function DashboardPage() {
       {/* 2. Cream & Gold Secondary Counter Pill */}
       <div className="flex flex-col items-center">
         <div className="-mb-3 z-10 px-4 py-1 rounded-full bg-sky-200/90 text-[#1e2952] text-xs font-bold shadow-2xs">
-          {selectedYear?.year_name ?? 'Active Challenge'} • {fmtQty(overview?.total_qty_sold)} Sold
+          {selectedYear?.year_name ?? 'Active Challenge'} • {totalKgSold} kg Sold
         </div>
         <div className="w-full rounded-[24px] bg-[#fffaf0] border border-amber-200/80 px-5 pt-5 pb-4 text-center shadow-sm">
           <p className="text-[11px] uppercase tracking-wider text-amber-800 font-semibold">
