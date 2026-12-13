@@ -2,27 +2,22 @@ import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
-  TrendingUp,
-  IndianRupee,
-  Package,
+  Clock,
+  ArrowLeftRight,
+  Crown,
+  BarChart3,
   Users,
   Trophy,
-  PlusCircle,
-  UserPlus,
-  Send,
-  Landmark,
-  Receipt,
-  BarChart3,
-  Clock,
+  Package,
+  ClipboardCheck,
+  Zap,
   Loader2,
-  Sparkles,
-  AlertCircle,
+  Award,
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useYear } from '../../context/YearContext';
-import type { DashboardOverview, CategoryReportRow } from '../../types/reports';
-import type { VolunteerFinancialSummary, VolunteerDepositRow } from '../../types/money';
-import type { SaleSummaryRow } from '../../types/sales';
+import type { DashboardOverview } from '../../types/reports';
+import type { VolunteerFinancialSummary } from '../../types/money';
 
 export function DashboardPage() {
   const navigate = useNavigate();
@@ -55,406 +50,222 @@ export function DashboardPage() {
     },
   });
 
-  const { data: catReport = [] } = useQuery({
-    queryKey: ['category_report', selectedYear?.id],
-    enabled: Boolean(selectedYear?.id),
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('v_category_report')
-        .select('*')
-        .eq('challenge_year_id', selectedYear!.id);
-      if (error) throw error;
-      return (data ?? []) as CategoryReportRow[];
-    },
-  });
-
-  const { data: recentSales = [] } = useQuery({
-    queryKey: ['dashboard_recent_sales', selectedYear?.id],
-    enabled: Boolean(selectedYear?.id),
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('v_sales_summary')
-        .select('*')
-        .eq('challenge_year_id', selectedYear!.id)
-        .eq('status', 'active')
-        .order('created_at', { ascending: false })
-        .limit(6);
-      if (error) throw error;
-      return (data ?? []) as SaleSummaryRow[];
-    },
-  });
-
-  const { data: pendingSales = [] } = useQuery({
-    queryKey: ['dashboard_pending_sales', selectedYear?.id],
-    enabled: Boolean(selectedYear?.id),
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('v_sales_summary')
-        .select('*')
-        .eq('challenge_year_id', selectedYear!.id)
-        .eq('status', 'active')
-        .gt('pending_amount', 0)
-        .order('pending_amount', { ascending: false })
-        .limit(6);
-      if (error) throw error;
-      return (data ?? []) as SaleSummaryRow[];
-    },
-  });
-
-  const { data: recentDeposits = [] } = useQuery({
-    queryKey: ['dashboard_recent_deposits', selectedYear?.id],
-    enabled: Boolean(selectedYear?.id),
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('volunteer_deposits')
-        .select('*, year_volunteer:year_volunteers(category, volunteer:volunteers(full_name, volunteer_code))')
-        .eq('challenge_year_id', selectedYear!.id)
-        .eq('is_void', false)
-        .order('created_at', { ascending: false })
-        .limit(5);
-      if (error) throw error;
-      return (data ?? []) as unknown as VolunteerDepositRow[];
-    },
-  });
-
-  const highlights = useMemo(() => {
-    const topSeller = [...volFin].sort((a, b) => Number(b.total_bill_value) - Number(a.total_bill_value))[0];
-    const topExtra = [...volFin].sort((a, b) => Number(b.extra_contribution) - Number(a.extra_contribution))[0];
-    const topCategory = [...catReport].sort((a, b) => Number(b.total_bill_value) - Number(a.total_bill_value))[0];
-    return { topSeller, topExtra, topCategory };
-  }, [volFin, catReport]);
+  const topPerformers = useMemo(() => {
+    return [...volFin]
+      .filter((v) => Number(v.total_bill_value) > 0)
+      .sort((a, b) => Number(b.total_bill_value) - Number(a.total_bill_value))
+      .slice(0, 3);
+  }, [volFin]);
 
   const fmtCur = (n: number | undefined) =>
-    `₹${Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+    `₹ ${Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
   const fmtQty = (n: number | undefined) =>
     Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
 
   if (isLoading) {
     return (
       <div className="py-24 flex items-center justify-center">
-        <Loader2 className="w-8 h-8 animate-spin text-emerald-700" />
+        <Loader2 className="w-8 h-8 animate-spin text-sky-600" />
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
-      {/* Header Banner */}
-      <div className="bg-gradient-to-r from-emerald-950 via-emerald-900 to-emerald-800 text-white rounded-3xl p-5 sm:p-6 shadow-md">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <span className="inline-block px-2.5 py-0.5 rounded-full bg-emerald-700/80 text-emerald-100 text-xs font-semibold mb-1.5">
-              {selectedYear?.year_name ?? 'Active Challenge'}
+    <div className="space-y-5">
+      {/* 1. Currently Rising Live Hero Card */}
+      <div className="relative rounded-[28px] p-1.5 bg-gradient-to-b from-sky-200 via-sky-300/60 to-sky-200 shadow-lg shadow-sky-200/60">
+        <div className="bg-gradient-to-br from-white via-[#f7fcff] to-[#e6f5ff] rounded-[23px] px-5 py-6 text-center space-y-2">
+          <div className="inline-flex items-center gap-2 bg-white px-3.5 py-1 rounded-full shadow-2xs border border-sky-100">
+            <span className="text-xs font-semibold text-slate-700">Currently Rising</span>
+            <span className="px-2 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-bold tracking-wide animate-pulse">
+              Live
             </span>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
-              Tea Challenge Overview
-            </h1>
-            <p className="text-xs sm:text-sm text-emerald-200 mt-0.5">
-              Live financial, stock &amp; volunteer performance summary
-            </p>
           </div>
-          <div className="flex gap-3 bg-emerald-950/50 rounded-2xl p-3.5 border border-emerald-700/40">
-            <div>
-              <p className="text-[11px] text-emerald-300">Today&apos;s Sales</p>
-              <p className="text-lg font-bold">{fmtCur(overview?.today_sales_value)}</p>
-              <p className="text-[11px] text-emerald-200">{fmtQty(overview?.today_sales_qty)} qty</p>
-            </div>
-            <div className="w-px bg-emerald-700/50" />
-            <div>
-              <p className="text-[11px] text-emerald-300">Today&apos;s Collection</p>
-              <p className="text-lg font-bold text-emerald-300">{fmtCur(overview?.today_collections)}</p>
-              <p className="text-[11px] text-emerald-200">Customer payments</p>
-            </div>
-          </div>
+
+          <p className="text-4xl sm:text-5xl font-black tracking-tight text-slate-950 pt-1">
+            {fmtCur(overview?.total_sales_value)}
+          </p>
+
+          <p className="text-xs text-slate-500 font-medium">
+            Collected: <strong className="text-emerald-700">{fmtCur(overview?.total_customer_payments)}</strong>
+            {' • '}
+            Pending: <strong className="text-amber-700">{fmtCur(overview?.total_customer_outstanding)}</strong>
+          </p>
         </div>
       </div>
 
-      {/* Quick Actions */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5">
-        {[
-          { label: 'New Sale', icon: PlusCircle, to: '/sales', color: 'bg-emerald-700 text-white hover:bg-emerald-800' },
-          { label: 'Add Customer', icon: UserPlus, to: '/people', color: 'bg-white text-slate-800 border border-slate-200 hover:bg-slate-50' },
-          { label: 'Add Volunteer', icon: Users, to: '/people', color: 'bg-white text-slate-800 border border-slate-200 hover:bg-slate-50' },
-          { label: 'Issue Stock', icon: Send, to: '/stock', color: 'bg-white text-slate-800 border border-slate-200 hover:bg-slate-50' },
-          { label: 'Cust. Payment', icon: IndianRupee, to: '/money', color: 'bg-white text-slate-800 border border-slate-200 hover:bg-slate-50' },
-          { label: 'Vol. Deposit', icon: Landmark, to: '/money', color: 'bg-white text-slate-800 border border-slate-200 hover:bg-slate-50' },
-          { label: 'Add Expense', icon: Receipt, to: '/money', color: 'bg-white text-slate-800 border border-slate-200 hover:bg-slate-50' },
-          { label: 'View Reports', icon: BarChart3, to: '/reports', color: 'bg-slate-900 text-white hover:bg-slate-800' },
-        ].map(({ label, icon: Icon, to, color }) => (
+      {/* 2. Cream & Gold Secondary Counter Pill (Net Profit & Qty) */}
+      <div className="flex flex-col items-center">
+        <div className="-mb-3 z-10 px-4 py-1 rounded-full bg-sky-200/90 text-[#1e2952] text-xs font-bold shadow-2xs">
+          {selectedYear?.year_name ?? 'Active Challenge'} • {fmtQty(overview?.total_qty_sold)} Sold
+        </div>
+        <div className="w-full rounded-[24px] bg-[#fffaf0] border border-amber-200/80 px-5 pt-5 pb-4 text-center shadow-sm">
+          <p className="text-[11px] uppercase tracking-wider text-amber-800 font-semibold">
+            Net Challenge Profit
+          </p>
+          <p className="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-0.5">
+            {fmtCur(overview?.net_profit)}
+          </p>
+        </div>
+      </div>
+
+      {/* 3. Today's Top Performers */}
+      <div className="space-y-2.5">
+        <div className="flex items-center justify-between px-1">
+          <h2 className="text-base font-extrabold text-amber-900">Top Performers</h2>
           <button
-            key={label}
-            onClick={() => navigate(to)}
-            className={`px-3 py-2.5 rounded-2xl text-xs font-semibold flex flex-col items-center justify-center gap-1.5 transition cursor-pointer shadow-xs ${color}`}
+            onClick={() => navigate('/reports')}
+            className="px-3.5 py-1 rounded-full bg-amber-400 hover:bg-amber-500 text-slate-900 text-xs font-bold shadow-2xs cursor-pointer"
           >
-            <Icon className="w-4 h-4" />
-            <span className="truncate">{label}</span>
+            Tap to view
           </button>
-        ))}
+        </div>
+
+        {topPerformers.length === 0 ? (
+          <div className="bg-white rounded-2xl border border-amber-100 p-4 text-center text-xs text-slate-400">
+            No sales recorded yet in {selectedYear?.year_name}.
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {topPerformers.map((v, idx) => (
+              <div
+                key={v.year_volunteer_id}
+                onClick={() => navigate('/reports')}
+                className="bg-gradient-to-r from-[#fffcf4] to-white rounded-2xl border border-amber-100/90 px-4 py-3 flex items-center justify-between shadow-2xs cursor-pointer hover:border-amber-300 transition"
+              >
+                <div className="flex items-center gap-3">
+                  <div
+                    className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-sm ${
+                      idx === 0
+                        ? 'bg-amber-400 text-white'
+                        : idx === 1
+                        ? 'bg-slate-300 text-slate-800'
+                        : 'bg-orange-300 text-white'
+                    }`}
+                  >
+                    <Award className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <p className="font-bold text-sm text-slate-900">{v.volunteer_name}</p>
+                    <p className="text-[11px] uppercase tracking-wide text-slate-400 font-semibold">
+                      {v.category} {v.class_name ? `• ${v.class_name}` : ''} • {fmtQty(v.qty_sold)} qty
+                    </p>
+                  </div>
+                </div>
+                <p className="font-extrabold text-base text-amber-600">
+                  {fmtCur(v.total_bill_value)}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
-      {/* 1.1 Financial Overview */}
-      <section className="space-y-3">
-        <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
-          <TrendingUp className="w-4 h-4 text-emerald-700" />
-          Financial Overview
-        </h2>
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <div className="bg-white rounded-2xl border border-slate-200 p-4">
-            <p className="text-xs text-slate-500">Total Sales Value</p>
-            <p className="text-xl font-bold text-slate-900 mt-1">{fmtCur(overview?.total_sales_value)}</p>
-            <p className="text-[11px] text-slate-400 mt-0.5">{overview?.total_sales_count ?? 0} bills</p>
-          </div>
-          <div className="bg-emerald-50 rounded-2xl border border-emerald-200 p-4">
-            <p className="text-xs text-emerald-800 font-medium">Customer Payments Received</p>
-            <p className="text-xl font-bold text-emerald-900 mt-1">{fmtCur(overview?.total_customer_payments)}</p>
-            <p className="text-[11px] text-emerald-700 mt-0.5">
-              Direct Bank/UPI: {fmtCur(overview?.direct_institution_payments)}
-            </p>
-          </div>
-          <div className="bg-amber-50 rounded-2xl border border-amber-200 p-4">
-            <p className="text-xs text-amber-800 font-medium">Customer Outstanding</p>
-            <p className="text-xl font-bold text-amber-900 mt-1">{fmtCur(overview?.total_customer_outstanding)}</p>
-            <p className="text-[11px] text-amber-700 mt-0.5">Pending from buyers</p>
-          </div>
-          <div className="bg-emerald-900 text-white rounded-2xl p-4">
-            <p className="text-xs text-emerald-200 font-medium">Net Challenge Profit</p>
-            <p className="text-xl font-bold mt-1">{fmtCur(overview?.net_profit)}</p>
-            <p className="text-[11px] text-emerald-300 mt-0.5">Std Profit + Extra − Expenses</p>
-          </div>
-
-          <div className="bg-white rounded-2xl border border-slate-200 p-4">
-            <p className="text-xs text-slate-500">Standard Profit</p>
-            <p className="text-lg font-bold text-emerald-700 mt-1">{fmtCur(overview?.total_standard_profit)}</p>
-          </div>
-          <div className="bg-white rounded-2xl border border-slate-200 p-4">
-            <p className="text-xs text-slate-500">Extra Contributions</p>
-            <p className="text-lg font-bold text-purple-700 mt-1">{fmtCur(overview?.total_extra_contribution)}</p>
-          </div>
-          <div className="bg-white rounded-2xl border border-slate-200 p-4">
-            <p className="text-xs text-slate-500">Total Expenses</p>
-            <p className="text-lg font-bold text-red-600 mt-1">{fmtCur(overview?.total_expenses)}</p>
-          </div>
-          <div className="bg-blue-50 rounded-2xl border border-blue-200 p-4">
-            <p className="text-xs text-blue-800 font-medium">Volunteer Deposits / Held</p>
-            <p className="text-lg font-bold text-blue-900 mt-1">{fmtCur(overview?.total_volunteer_deposits)}</p>
-            <p className="text-[11px] text-blue-700">
-              Cash Held by Vols: {fmtCur(overview?.cash_held_by_volunteers)}
-            </p>
-          </div>
+      {/* 4. Quick Access 3x2 Pastel Grid */}
+      <div className="bg-white/95 rounded-[28px] border border-sky-100 p-5 shadow-sm space-y-4">
+        <div className="text-center">
+          <h2 className="text-lg font-extrabold text-slate-900 flex items-center justify-center gap-1.5">
+            <Zap className="w-4 h-4 text-amber-400 fill-amber-400" />
+            Quick Access
+          </h2>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Instant access to your most important tasks and reports.
+          </p>
         </div>
-      </section>
 
-      {/* 1.2 Stock & 1.3 People Overview */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <section className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
-          <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
-            <Package className="w-4 h-4 text-emerald-700" />
-            Stock Overview
-          </h2>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-sm">
-            <div className="p-3 rounded-xl bg-slate-50">
-              <p className="text-[11px] text-slate-500">Purchased</p>
-              <p className="font-bold text-slate-900">{fmtQty(overview?.total_stock_purchased)}</p>
-            </div>
-            <div className="p-3 rounded-xl bg-slate-50">
-              <p className="text-[11px] text-slate-500">Distributed</p>
-              <p className="font-bold text-blue-700">{fmtQty(overview?.total_stock_issued)}</p>
-            </div>
-            <div className="p-3 rounded-xl bg-slate-50">
-              <p className="text-[11px] text-slate-500">Sold</p>
-              <p className="font-bold text-emerald-700">{fmtQty(overview?.total_qty_sold)}</p>
-            </div>
-            <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-100">
-              <p className="text-[11px] text-emerald-800">At Institution</p>
-              <p className="font-bold text-emerald-900">{fmtQty(overview?.total_stock_at_institution)}</p>
-            </div>
-            <div className="p-3 rounded-xl bg-amber-50 border border-amber-100">
-              <p className="text-[11px] text-amber-800">With Volunteers</p>
-              <p className="font-bold text-amber-900">{fmtQty(overview?.total_stock_with_volunteers)}</p>
-            </div>
-            <div className="p-3 rounded-xl bg-slate-50">
-              <p className="text-[11px] text-slate-500">Returned / Damaged</p>
-              <p className="font-bold text-slate-700">
-                {fmtQty(overview?.total_qty_returned)} / <span className="text-red-600">{fmtQty(overview?.total_damaged_adjusted)}</span>
-              </p>
-            </div>
-          </div>
-        </section>
-
-        <section className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
-          <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
-            <Users className="w-4 h-4 text-emerald-700" />
-            People &amp; Top Performers
-          </h2>
-          <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 text-center">
-            <div className="p-2.5 rounded-xl bg-blue-50">
-              <p className="text-[10px] text-blue-700">Students</p>
-              <p className="font-bold text-blue-900">{overview?.total_students ?? 0}</p>
-            </div>
-            <div className="p-2.5 rounded-xl bg-emerald-50">
-              <p className="text-[10px] text-emerald-700">Teachers</p>
-              <p className="font-bold text-emerald-900">{overview?.total_teachers ?? 0}</p>
-            </div>
-            <div className="p-2.5 rounded-xl bg-purple-50">
-              <p className="text-[10px] text-purple-700">Committee</p>
-              <p className="font-bold text-purple-900">{overview?.total_committee ?? 0}</p>
-            </div>
-            <div className="p-2.5 rounded-xl bg-amber-50">
-              <p className="text-[10px] text-amber-700">Public</p>
-              <p className="font-bold text-amber-900">{overview?.total_public ?? 0}</p>
-            </div>
-            <div className="p-2.5 rounded-xl bg-slate-900 text-white">
-              <p className="text-[10px] text-slate-300">Active Vols</p>
-              <p className="font-bold">{overview?.total_active_volunteers ?? 0}</p>
-            </div>
-            <div className="p-2.5 rounded-xl bg-slate-100">
-              <p className="text-[10px] text-slate-600">Customers</p>
-              <p className="font-bold text-slate-900">{overview?.total_customers ?? 0}</p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
-            <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200/70">
-              <p className="text-[11px] text-amber-800 font-semibold flex items-center gap-1">
-                <Trophy className="w-3.5 h-3.5" /> Top Seller
-              </p>
-              <p className="font-bold text-slate-900 text-sm truncate mt-0.5">
-                {highlights.topSeller && highlights.topSeller.total_bill_value > 0
-                  ? highlights.topSeller.volunteer_name
-                  : '—'}
-              </p>
-              <p className="text-[11px] text-slate-600">
-                {highlights.topSeller && highlights.topSeller.total_bill_value > 0
-                  ? `${fmtQty(highlights.topSeller.qty_sold)} qty • ${fmtCur(highlights.topSeller.total_bill_value)}`
-                  : 'No sales yet'}
-              </p>
-            </div>
-            <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200/70">
-              <p className="text-[11px] text-emerald-800 font-semibold">Top Category</p>
-              <p className="font-bold text-slate-900 text-sm capitalize mt-0.5">
-                {highlights.topCategory && highlights.topCategory.total_bill_value > 0
-                  ? highlights.topCategory.category
-                  : '—'}
-              </p>
-              <p className="text-[11px] text-slate-600">
-                {highlights.topCategory && highlights.topCategory.total_bill_value > 0
-                  ? fmtCur(highlights.topCategory.total_bill_value)
-                  : 'No sales yet'}
-              </p>
-            </div>
-            <div className="p-3 rounded-xl bg-purple-50/70 border border-purple-200/70">
-              <p className="text-[11px] text-purple-800 font-semibold flex items-center gap-1">
-                <Sparkles className="w-3.5 h-3.5" /> Highest Extra
-              </p>
-              <p className="font-bold text-slate-900 text-sm truncate mt-0.5">
-                {highlights.topExtra && highlights.topExtra.extra_contribution > 0
-                  ? highlights.topExtra.volunteer_name
-                  : '—'}
-              </p>
-              <p className="text-[11px] text-purple-700 font-semibold">
-                {highlights.topExtra && highlights.topExtra.extra_contribution > 0
-                  ? fmtCur(highlights.topExtra.extra_contribution)
-                  : '₹0'}
-              </p>
-            </div>
-          </div>
-        </section>
+        <div className="grid grid-cols-3 gap-3.5">
+          {[
+            {
+              label: 'Sales',
+              icon: Clock,
+              to: '/sales',
+              box: 'border-purple-200 bg-purple-50/40 text-purple-600',
+            },
+            {
+              label: 'Transactions',
+              icon: ArrowLeftRight,
+              to: '/money',
+              box: 'border-sky-200 bg-sky-50/40 text-sky-600',
+              live: true,
+            },
+            {
+              label: 'Leader Board',
+              icon: Crown,
+              to: '/reports',
+              box: 'border-amber-200 bg-amber-50/40 text-amber-500',
+            },
+            {
+              label: 'Reports',
+              icon: BarChart3,
+              to: '/reports',
+              box: 'border-red-200 bg-red-50/40 text-red-500',
+            },
+            {
+              label: 'Volunteer',
+              icon: Users,
+              to: '/people',
+              box: 'border-pink-200 bg-pink-50/40 text-pink-500',
+            },
+            {
+              label: 'Stock',
+              icon: Package,
+              to: '/stock',
+              box: 'border-emerald-200 bg-emerald-50/40 text-emerald-600',
+            },
+          ].map(({ label, icon: Icon, to, box, live }) => (
+            <button
+              key={label}
+              onClick={() => navigate(to)}
+              className="flex flex-col items-center gap-2 group cursor-pointer"
+            >
+              <div
+                className={`relative w-16 h-16 sm:w-20 sm:h-20 rounded-2xl border ${box} flex items-center justify-center shadow-2xs group-hover:scale-105 transition`}
+              >
+                {live && (
+                  <span className="absolute -top-2 -right-2 px-2 py-0.5 rounded-full bg-gradient-to-r from-blue-600 to-fuchsia-600 text-white text-[9px] font-bold shadow">
+                    Live
+                  </span>
+                )}
+                <Icon className="w-7 h-7" />
+              </div>
+              <span className="text-xs font-bold text-slate-700">{label}</span>
+            </button>
+          ))}
+        </div>
       </div>
 
-      {/* Live Feeds: Recent Sales, Pending Payments, Recent Deposits */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-          <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
-            <span className="font-bold text-sm text-slate-900 flex items-center gap-1.5">
-              <Clock className="w-4 h-4 text-emerald-700" /> Recent Sales
-            </span>
-            <button onClick={() => navigate('/sales')} className="text-xs font-semibold text-emerald-700 cursor-pointer">
-              View All
-            </button>
-          </div>
-          <div className="divide-y divide-slate-100">
-            {recentSales.length === 0 ? (
-              <p className="p-5 text-xs text-slate-400 text-center">No sales recorded yet.</p>
-            ) : (
-              recentSales.map((s) => (
-                <div key={s.id} className="px-4 py-3 flex justify-between items-center text-xs">
-                  <div>
-                    <p className="font-semibold text-slate-900">{s.customer_name}</p>
-                    <p className="text-slate-400">
-                      {s.sale_code} • By {s.seller_name} ({s.quantity} {s.unit})
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <p className="font-bold text-slate-900">{fmtCur(s.final_bill_amount)}</p>
-                    <p className={s.pending_amount > 0 ? 'text-amber-700' : 'text-emerald-700'}>
-                      {s.pending_amount > 0 ? `Due ${fmtCur(s.pending_amount)}` : 'Paid'}
-                    </p>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
+      {/* 5. Quick Summary Pills (Stock & Today) */}
+      <div className="bg-white/95 rounded-[24px] border border-sky-100 p-4 shadow-sm space-y-3">
+        <div className="flex items-center justify-between">
+          <span className="text-sm font-extrabold text-slate-800 flex items-center gap-1.5">
+            <Trophy className="w-4 h-4 text-amber-500" />
+            Today &amp; Stock Snapshot
+          </span>
+          <button
+            onClick={() => navigate('/settings')}
+            className="text-xs font-bold text-sky-700 flex items-center gap-1 cursor-pointer"
+          >
+            <ClipboardCheck className="w-3.5 h-3.5" />
+            Settlement
+          </button>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-          <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
-            <span className="font-bold text-sm text-slate-900 flex items-center gap-1.5">
-              <AlertCircle className="w-4 h-4 text-amber-600" /> Top Pending Payments
-            </span>
-            <button onClick={() => navigate('/money')} className="text-xs font-semibold text-emerald-700 cursor-pointer">
-              Collect
-            </button>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+          <div className="p-2.5 rounded-2xl bg-sky-50/70 border border-sky-100">
+            <p className="text-[10px] text-slate-500 font-semibold">Today Sales</p>
+            <p className="font-extrabold text-sm text-slate-900">{fmtCur(overview?.today_sales_value)}</p>
           </div>
-          <div className="divide-y divide-slate-100">
-            {pendingSales.length === 0 ? (
-              <p className="p-5 text-xs text-slate-400 text-center">No pending customer dues!</p>
-            ) : (
-              pendingSales.map((s) => (
-                <div key={s.id} className="px-4 py-3 flex justify-between items-center text-xs">
-                  <div>
-                    <p className="font-semibold text-slate-900">{s.customer_name}</p>
-                    <p className="text-slate-400">
-                      {s.sale_code} • {s.customer_phone || 'No phone'}
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <p className="font-bold text-amber-700">{fmtCur(s.pending_amount)}</p>
-                    <p className="text-slate-400">of {fmtCur(s.final_bill_amount)}</p>
-                  </div>
-                </div>
-              ))
-            )}
+          <div className="p-2.5 rounded-2xl bg-emerald-50/70 border border-emerald-100">
+            <p className="text-[10px] text-slate-500 font-semibold">At Institution</p>
+            <p className="font-extrabold text-sm text-emerald-800">{fmtQty(overview?.total_stock_at_institution)}</p>
           </div>
-        </div>
-
-        <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-          <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
-            <span className="font-bold text-sm text-slate-900 flex items-center gap-1.5">
-              <Landmark className="w-4 h-4 text-blue-700" /> Recent Deposits
-            </span>
-            <button onClick={() => navigate('/money')} className="text-xs font-semibold text-emerald-700 cursor-pointer">
-              View All
-            </button>
+          <div className="p-2.5 rounded-2xl bg-amber-50/70 border border-amber-100">
+            <p className="text-[10px] text-slate-500 font-semibold">With Vols</p>
+            <p className="font-extrabold text-sm text-amber-800">{fmtQty(overview?.total_stock_with_volunteers)}</p>
           </div>
-          <div className="divide-y divide-slate-100">
-            {recentDeposits.length === 0 ? (
-              <p className="p-5 text-xs text-slate-400 text-center">No deposits recorded yet.</p>
-            ) : (
-              recentDeposits.map((d) => (
-                <div key={d.id} className="px-4 py-3 flex justify-between items-center text-xs">
-                  <div>
-                    <p className="font-semibold text-slate-900">{d.year_volunteer.volunteer.full_name}</p>
-                    <p className="text-slate-400">
-                      {d.deposit_code} • {d.deposit_date}
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <p className="font-bold text-emerald-700">{fmtCur(d.amount_deposited)}</p>
-                    <p className="text-slate-400 uppercase">{d.payment_method}</p>
-                  </div>
-                </div>
-              ))
-            )}
+          <div className="p-2.5 rounded-2xl bg-blue-50/70 border border-blue-100">
+            <p className="text-[10px] text-slate-500 font-semibold">Cash Held</p>
+            <p className="font-extrabold text-sm text-blue-900">{fmtCur(overview?.cash_held_by_volunteers)}</p>
           </div>
         </div>
       </div>

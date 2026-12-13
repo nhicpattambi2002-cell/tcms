@@ -1,18 +1,19 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   Printer,
   Download,
   FileText,
   Search,
-  Trophy,
+  Crown,
   Loader2,
   TrendingUp,
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useYear } from '../../context/YearContext';
 import { exportToExcel, exportToPdf } from '../../lib/exportUtils';
-import { VOLUNTEER_CATEGORIES, type VolunteerCategory, type InstitutionSettings } from '../../types/people';
+import { VOLUNTEER_CATEGORIES, type InstitutionSettings } from '../../types/people';
 import type { SaleSummaryRow } from '../../types/sales';
 import type { InstitutionStockSummary } from '../../types/stock';
 import type {
@@ -25,6 +26,8 @@ import type { CategoryReportRow, CustomerFinancialSummary } from '../../types/re
 import type { SettlementReportRow } from '../../types/settlement';
 
 type ReportTab =
+  | 'ranking'
+  | 'top_reports'
   | 'sales'
   | 'volunteer'
   | 'category'
@@ -34,32 +37,88 @@ type ReportTab =
   | 'stock'
   | 'contribution'
   | 'profit'
-  | 'settlement'
-  | 'ranking';
+  | 'settlement';
 
 const REPORT_TABS: { id: ReportTab; label: string }[] = [
-  { id: 'sales', label: '1. Sales' },
-  { id: 'volunteer', label: '2. Volunteer' },
-  { id: 'category', label: '3. Category' },
-  { id: 'customer', label: '4. Customer' },
-  { id: 'payment', label: '5. Payments' },
-  { id: 'deposit', label: '6. Deposits' },
-  { id: 'stock', label: '7. Stock' },
-  { id: 'contribution', label: '8. Extra Contrib.' },
-  { id: 'profit', label: '9. Expense & Profit' },
-  { id: 'settlement', label: '10. Final Settlement' },
-  { id: 'ranking', label: '11. Ranking' },
+  { id: 'ranking', label: 'Leader Board' },
+  { id: 'top_reports', label: 'Top Reports' },
+  { id: 'sales', label: 'Sales' },
+  { id: 'volunteer', label: 'Volunteer' },
+  { id: 'category', label: 'Category' },
+  { id: 'customer', label: 'Customer' },
+  { id: 'payment', label: 'Payments' },
+  { id: 'deposit', label: 'Deposits' },
+  { id: 'stock', label: 'Stock' },
+  { id: 'contribution', label: 'Extra Contrib.' },
+  { id: 'profit', label: 'Expense & Profit' },
+  { id: 'settlement', label: 'Settlement' },
 ];
+
+function RankBadge({ rank }: { rank: number }) {
+  if (rank === 1) {
+    return (
+      <div className="flex flex-col items-center justify-center w-11 shrink-0">
+        <div className="w-8 h-8 rounded-xl bg-amber-400 text-white flex items-center justify-center shadow-xs">
+          <Crown className="w-4 h-4 fill-white" />
+        </div>
+        <span className="text-[11px] font-black text-amber-600 mt-0.5">1</span>
+      </div>
+    );
+  }
+  if (rank === 2) {
+    return (
+      <div className="flex flex-col items-center justify-center w-11 shrink-0">
+        <div className="w-8 h-8 rounded-xl bg-slate-300 text-white flex items-center justify-center shadow-xs">
+          <Crown className="w-4 h-4 fill-white" />
+        </div>
+        <span className="text-[11px] font-black text-slate-600 mt-0.5">2</span>
+      </div>
+    );
+  }
+  if (rank === 3) {
+    return (
+      <div className="flex flex-col items-center justify-center w-11 shrink-0">
+        <div className="w-8 h-8 rounded-xl bg-orange-300 text-white flex items-center justify-center shadow-xs">
+          <Crown className="w-4 h-4 fill-white" />
+        </div>
+        <span className="text-[11px] font-black text-orange-600 mt-0.5">3</span>
+      </div>
+    );
+  }
+  return (
+    <div className="w-11 shrink-0 flex items-center justify-center">
+      <div className="w-9 h-9 rounded-full border border-slate-200 bg-white flex items-center justify-center text-xs font-bold text-slate-700">
+        {rank}
+      </div>
+    </div>
+  );
+}
 
 export function ReportsPage() {
   const { selectedYear } = useYear();
-  const [tab, setTab] = useState<ReportTab>('sales');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialTab = (searchParams.get('tab') as ReportTab) || 'ranking';
+
+  const [tab, setTab] = useState<ReportTab>(initialTab);
+  const [topSubTab, setTopSubTab] = useState<'volunteer' | 'category' | 'class'>('volunteer');
   const [search, setSearch] = useState('');
   const [catFilter, setCatFilter] = useState<string>('all');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [rankBy, setRankBy] = useState<'total_bill_value' | 'qty_sold' | 'extra_contribution'>('total_bill_value');
   const [exporting, setExporting] = useState(false);
+
+  useEffect(() => {
+    const paramTab = searchParams.get('tab') as ReportTab | null;
+    if (paramTab && REPORT_TABS.some((t) => t.id === paramTab)) {
+      setTab(paramTab);
+    }
+  }, [searchParams]);
+
+  const selectTab = (next: ReportTab) => {
+    setTab(next);
+    setSearchParams({ tab: next }, { replace: true });
+  };
 
   const yearId = selectedYear?.id;
 
@@ -288,18 +347,26 @@ export function ReportsPage() {
     [filteredVols, rankBy]
   );
 
-  const topByCategory = useMemo(() => {
-    const cats: VolunteerCategory[] = ['student', 'teacher', 'committee', 'public'];
-    return cats.map((cat) => {
-      const winner = [...volFin]
-        .filter((v) => v.category === cat && Number(v[rankBy]) > 0)
-        .sort((a, b) => Number(b[rankBy]) - Number(a[rankBy]))[0];
-      return { category: cat, winner };
-    });
-  }, [volFin, rankBy]);
+  const rankedCategories = useMemo(
+    () => [...catReport].sort((a, b) => Number(b.total_bill_value) - Number(a.total_bill_value)),
+    [catReport]
+  );
 
-  const fmtCur = (n: number) => `₹${Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
-  const fmtQty = (n: number) => Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 3 });
+  const rankedClasses = useMemo(() => {
+    const map = new Map<string, { label: string; count: number; qty: number; total: number }>();
+    volFin.forEach((v) => {
+      const key = (v.class_name || v.department || v.category || 'General').trim();
+      const prev = map.get(key) ?? { label: key, count: 0, qty: 0, total: 0 };
+      prev.count += 1;
+      prev.qty += Number(v.qty_sold);
+      prev.total += Number(v.total_bill_value);
+      map.set(key, prev);
+    });
+    return Array.from(map.values()).sort((a, b) => b.total - a.total);
+  }, [volFin]);
+
+  const fmtCur = (n: number) => `₹${Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
+  const fmtQty = (n: number) => Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
 
   const buildReportData = (): { title: string; headers: string[]; rows: (string | number)[][] } => {
     if (tab === 'sales') {
@@ -309,15 +376,14 @@ export function ReportsPage() {
         rows: filteredSales.map((s) => [s.sale_code, s.sale_date, s.seller_name, s.seller_category, s.customer_name, s.product_label, s.quantity, s.standard_sales_value, s.extra_contribution, s.final_bill_amount, s.amount_paid, s.pending_amount]),
       };
     }
-    if (tab === 'volunteer' || tab === 'ranking') {
+    if (tab === 'volunteer' || tab === 'ranking' || tab === 'top_reports') {
       return {
-        title: tab === 'ranking' ? 'Volunteer Ranking Report' : 'Volunteer-wise Report',
-        headers: ['Code', 'Volunteer', 'Category', 'Issued', 'Sold', 'Returned', 'Rem Stock', 'Total Bill', 'Std Profit', 'Extra', 'Collected', 'Deposited', 'Cust Due', 'Cash Held'],
-        rows: (tab === 'ranking' ? rankedVolunteers : filteredVols).map((v) => [
-          v.volunteer_code, v.volunteer_name, v.category, v.qty_issued, v.qty_sold,
-          Number(v.qty_returned_good) + Number(v.qty_returned_damaged), v.remaining_stock,
-          v.total_bill_value, v.standard_profit_total, v.extra_contribution,
-          v.total_customer_payments, v.total_deposited, v.customer_outstanding, v.cash_held_by_volunteer,
+        title: tab === 'ranking' ? 'Leader Board Report' : 'Volunteer-wise Report',
+        headers: ['Rank', 'Code', 'Volunteer', 'Category', 'Class', 'Qty Sold', 'Total Sales', 'Extra', 'Collected', 'Deposited', 'Cash Held'],
+        rows: rankedVolunteers.map((v, i) => [
+          i + 1, v.volunteer_code, v.volunteer_name, v.category, v.class_name ?? '',
+          v.qty_sold, v.total_bill_value, v.extra_contribution,
+          v.total_customer_payments, v.total_deposited, v.cash_held_by_volunteer,
         ]),
       };
     }
@@ -334,7 +400,7 @@ export function ReportsPage() {
     }
     if (tab === 'category') {
       return {
-        title: 'Category-wise Comparison Report',
+        title: 'Category-wise Report',
         headers: ['Category', 'Volunteers', 'Qty Sold', 'Total Bill', 'Std Profit', 'Extra', 'Collected', 'Deposits', 'Cash Held'],
         rows: catReport.map((c) => [c.category, c.volunteer_count, c.qty_sold, c.total_bill_value, c.standard_profit_total, c.extra_contribution, c.payments_collected, c.deposits_made, c.cash_held]),
       };
@@ -411,93 +477,249 @@ export function ReportsPage() {
     }
   };
 
+  const isCardView = tab === 'ranking' || tab === 'top_reports';
+
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900">06. Reports &amp; Ranking</h1>
-          <p className="text-sm text-slate-500">Complete verified analytics, Excel &amp; PDF exports ({selectedYear?.year_name})</p>
+    <div className="space-y-4">
+      {/* Report Navigation Pills */}
+      <div className="print:hidden flex items-center justify-between gap-2 flex-wrap">
+        <div className="flex gap-1.5 overflow-x-auto pb-1">
+          {REPORT_TABS.map((t) => (
+            <button
+              key={t.id}
+              onClick={() => selectTab(t.id)}
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 cursor-pointer transition ${
+                tab === t.id
+                  ? 'bg-[#0277bd] text-white shadow-sm'
+                  : 'bg-white text-slate-700 border border-sky-100 hover:bg-sky-50'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
         </div>
 
-        <div className="print:hidden flex flex-wrap gap-2">
+        <div className="flex gap-1.5">
           <button
             disabled={exporting}
             onClick={() => handleExport('xlsx')}
-            className="px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+            className="px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold flex items-center gap-1 cursor-pointer"
           >
-            <Download className="w-4 h-4" />
-            Excel (.xlsx)
+            <Download className="w-3.5 h-3.5" /> Excel
           </button>
           <button
             disabled={exporting}
             onClick={() => handleExport('pdf')}
-            className="px-3.5 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+            className="px-3 py-1.5 rounded-xl bg-[#0277bd] hover:bg-sky-800 text-white text-xs font-semibold flex items-center gap-1 cursor-pointer"
           >
-            <FileText className="w-4 h-4" />
-            Download PDF
+            <FileText className="w-3.5 h-3.5" /> PDF
           </button>
           <button
             onClick={() => window.print()}
-            className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+            className="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-semibold flex items-center gap-1 cursor-pointer"
           >
-            <Printer className="w-4 h-4" />
-            Print
+            <Printer className="w-3.5 h-3.5" /> Print
           </button>
         </div>
       </div>
 
-      {/* Report Tabs */}
-      <div className="print:hidden bg-white rounded-2xl border border-slate-200 p-1.5 flex flex-wrap gap-1 shadow-xs">
-        {REPORT_TABS.map((t) => (
-          <button
-            key={t.id}
-            onClick={() => setTab(t.id)}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer transition ${
-              tab === t.id ? 'bg-emerald-700 text-white' : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-
-      {/* Filters */}
-      <div className="print:hidden bg-white rounded-2xl border border-slate-200 p-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-        <div className="relative">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, code, sale ID..." className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs" />
+      {/* Filters (shown for table reports) */}
+      {!isCardView && (
+        <div className="print:hidden bg-white rounded-2xl border border-sky-100 p-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+          <div className="relative">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, code, sale ID..." className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs" />
+          </div>
+          <select value={catFilter} onChange={(e) => setCatFilter(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white">
+            <option value="all">All Categories</option>
+            {VOLUNTEER_CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+          </select>
+          <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+          <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
         </div>
-        <select value={catFilter} onChange={(e) => setCatFilter(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white">
-          <option value="all">All Categories</option>
-          {VOLUNTEER_CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-        </select>
-        <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
-        <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
-      </div>
+      )}
 
       {lSales || lVol ? (
-        <div className="py-16 flex justify-center"><Loader2 className="w-7 h-7 animate-spin text-emerald-700" /></div>
+        <div className="py-16 flex justify-center"><Loader2 className="w-7 h-7 animate-spin text-sky-600" /></div>
       ) : (
         <>
+          {/* LEADER BOARD (Gold / Silver / Bronze Mobile Card List) */}
+          {tab === 'ranking' && (
+            <div className="max-w-xl mx-auto space-y-3.5">
+              <div className="flex gap-2">
+                {[
+                  { id: 'total_bill_value', label: 'Sales (₹)' },
+                  { id: 'qty_sold', label: 'Qty Sold' },
+                  { id: 'extra_contribution', label: 'Extra Contrib.' },
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    onClick={() => setRankBy(opt.id as typeof rankBy)}
+                    className={`flex-1 py-2.5 rounded-2xl text-xs font-bold transition cursor-pointer ${
+                      rankBy === opt.id
+                        ? 'bg-[#0277bd] text-white shadow-sm'
+                        : 'bg-white text-slate-700 border border-sky-100'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="space-y-2.5">
+                {rankedVolunteers.length === 0 ? (
+                  <div className="bg-white rounded-2xl p-8 text-center text-sm text-slate-400">
+                    No volunteers ranked yet.
+                  </div>
+                ) : (
+                  rankedVolunteers.map((v, idx) => (
+                    <div
+                      key={v.year_volunteer_id}
+                      className={`rounded-2xl px-4 py-3.5 flex items-center justify-between gap-3 transition ${
+                        idx === 0
+                          ? 'bg-white shadow-md shadow-sky-100/80 border border-amber-200/70'
+                          : 'bg-white/85 border border-sky-100/80'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <RankBadge rank={idx + 1} />
+                        <div className="min-w-0">
+                          <p className="font-bold text-slate-900 text-sm sm:text-base truncate">
+                            {v.volunteer_name}
+                          </p>
+                          <p className="text-[11px] uppercase tracking-wide text-slate-500 font-semibold truncate">
+                            {v.category}
+                            {v.class_name ? ` • ${v.class_name}` : ''}
+                            {v.department ? ` • ${v.department}` : ''}
+                          </p>
+                          <p className="text-[11px] text-slate-400">
+                            {v.volunteer_code} • {fmtQty(v.qty_sold)} qty sold
+                          </p>
+                        </div>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <p className="font-extrabold text-slate-950 text-base sm:text-lg">
+                          {rankBy === 'qty_sold'
+                            ? `${fmtQty(v.qty_sold)} qty`
+                            : fmtCur(Number(v[rankBy]))}
+                        </p>
+                        {rankBy !== 'extra_contribution' && Number(v.extra_contribution) > 0 && (
+                          <p className="text-[11px] text-purple-600 font-semibold">
+                            +{fmtCur(v.extra_contribution)} extra
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* TOP REPORTS (3 Pill Tabs: Volunteer / Category / Class-Dept) */}
+          {tab === 'top_reports' && (
+            <div className="max-w-xl mx-auto space-y-4">
+              <div className="grid grid-cols-3 gap-2.5">
+                {[
+                  { id: 'volunteer', label: 'Volunteer' },
+                  { id: 'category', label: 'Category' },
+                  { id: 'class', label: 'Class / Dept' },
+                ].map((st) => (
+                  <button
+                    key={st.id}
+                    onClick={() => setTopSubTab(st.id as typeof topSubTab)}
+                    className={`py-3 rounded-2xl text-sm font-bold transition cursor-pointer ${
+                      topSubTab === st.id
+                        ? 'bg-[#0277bd] text-white shadow-md shadow-sky-200'
+                        : 'bg-white text-slate-800 border border-sky-100 hover:bg-sky-50'
+                    }`}
+                  >
+                    {st.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="space-y-2.5">
+                {topSubTab === 'volunteer' &&
+                  rankedVolunteers.map((v, idx) => (
+                    <div
+                      key={v.year_volunteer_id}
+                      className={`rounded-2xl px-4 py-3.5 flex items-center justify-between gap-3 ${
+                        idx === 0 ? 'bg-white shadow-md border border-amber-200/70' : 'bg-white/85 border border-sky-100/80'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <RankBadge rank={idx + 1} />
+                        <div className="min-w-0">
+                          <p className="font-bold text-sm text-slate-900 uppercase truncate">{v.volunteer_name}</p>
+                          <p className="text-[11px] text-slate-400 uppercase">{v.category} • {fmtQty(v.qty_sold)} qty</p>
+                        </div>
+                      </div>
+                      <p className="font-extrabold text-base text-slate-950 shrink-0">{fmtCur(v.total_bill_value)}</p>
+                    </div>
+                  ))}
+
+                {topSubTab === 'category' &&
+                  rankedCategories.map((c, idx) => (
+                    <div
+                      key={c.category}
+                      className={`rounded-2xl px-4 py-3.5 flex items-center justify-between gap-3 ${
+                        idx === 0 ? 'bg-white shadow-md border border-amber-200/70' : 'bg-white/85 border border-sky-100/80'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <RankBadge rank={idx + 1} />
+                        <div>
+                          <p className="font-extrabold text-sm text-slate-900 uppercase">{c.category}</p>
+                          <p className="text-[11px] text-slate-400">{c.volunteer_count} Volunteers • {fmtQty(c.qty_sold)} qty</p>
+                        </div>
+                      </div>
+                      <p className="font-extrabold text-base text-slate-950">{fmtCur(c.total_bill_value)}</p>
+                    </div>
+                  ))}
+
+                {topSubTab === 'class' &&
+                  rankedClasses.map((cl, idx) => (
+                    <div
+                      key={cl.label}
+                      className={`rounded-2xl px-4 py-3.5 flex items-center justify-between gap-3 ${
+                        idx === 0 ? 'bg-white shadow-md border border-amber-200/70' : 'bg-white/85 border border-sky-100/80'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <RankBadge rank={idx + 1} />
+                        <div>
+                          <p className="font-extrabold text-sm text-slate-900 uppercase">{cl.label}</p>
+                          <p className="text-[11px] text-slate-400">{cl.count} Members • {fmtQty(cl.qty)} qty</p>
+                        </div>
+                      </div>
+                      <p className="font-extrabold text-base text-slate-950">{fmtCur(cl.total)}</p>
+                    </div>
+                  ))}
+              </div>
+            </div>
+          )}
+
+          {/* DETAILED TABLE REPORTS */}
           {tab === 'sales' && (
             <div className="space-y-4">
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-                <div className="bg-white p-3.5 rounded-2xl border border-slate-200"><p className="text-xs text-slate-500">Total Qty Sold</p><p className="text-lg font-bold">{fmtQty(filteredSales.reduce((a, s) => a + Number(s.quantity), 0))}</p></div>
-                <div className="bg-white p-3.5 rounded-2xl border border-slate-200"><p className="text-xs text-slate-500">Standard Sales</p><p className="text-lg font-bold">{fmtCur(filteredSales.reduce((a, s) => a + Number(s.standard_sales_value), 0))}</p></div>
-                <div className="bg-white p-3.5 rounded-2xl border border-slate-200"><p className="text-xs text-slate-500">Extra Contribution</p><p className="text-lg font-bold text-purple-700">{fmtCur(filteredSales.reduce((a, s) => a + Number(s.extra_contribution), 0))}</p></div>
-                <div className="bg-emerald-50 p-3.5 rounded-2xl border border-emerald-200"><p className="text-xs text-emerald-800">Amount Received</p><p className="text-lg font-bold text-emerald-900">{fmtCur(filteredSales.reduce((a, s) => a + Number(s.amount_paid), 0))}</p></div>
+                <div className="bg-white p-3.5 rounded-2xl border border-sky-100"><p className="text-xs text-slate-500">Total Qty</p><p className="text-lg font-bold">{fmtQty(filteredSales.reduce((a, s) => a + Number(s.quantity), 0))}</p></div>
+                <div className="bg-white p-3.5 rounded-2xl border border-sky-100"><p className="text-xs text-slate-500">Standard Sales</p><p className="text-lg font-bold">{fmtCur(filteredSales.reduce((a, s) => a + Number(s.standard_sales_value), 0))}</p></div>
+                <div className="bg-white p-3.5 rounded-2xl border border-sky-100"><p className="text-xs text-slate-500">Extra Contrib.</p><p className="text-lg font-bold text-purple-700">{fmtCur(filteredSales.reduce((a, s) => a + Number(s.extra_contribution), 0))}</p></div>
+                <div className="bg-emerald-50 p-3.5 rounded-2xl border border-emerald-200"><p className="text-xs text-emerald-800">Received</p><p className="text-lg font-bold text-emerald-900">{fmtCur(filteredSales.reduce((a, s) => a + Number(s.amount_paid), 0))}</p></div>
                 <div className="bg-amber-50 p-3.5 rounded-2xl border border-amber-200"><p className="text-xs text-amber-800">Pending</p><p className="text-lg font-bold text-amber-900">{fmtCur(filteredSales.reduce((a, s) => a + Number(s.pending_amount), 0))}</p></div>
               </div>
-              <div className="bg-white rounded-2xl border border-slate-200 overflow-x-auto">
+              <div className="bg-white rounded-2xl border border-sky-100 overflow-x-auto">
                 <table className="w-full text-left text-xs sm:text-sm">
-                  <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
-                    <tr><th className="py-3 px-4">Sale &amp; Date</th><th className="py-3 px-4">Seller</th><th className="py-3 px-4">Customer</th><th className="py-3 px-4 text-right">Qty</th><th className="py-3 px-4 text-right">Final Bill</th><th className="py-3 px-4 text-right">Paid</th><th className="py-3 px-4 text-right">Pending</th></tr>
+                  <thead className="bg-sky-50/70 border-b border-sky-100 text-xs uppercase text-slate-500">
+                    <tr><th className="py-3 px-4">Sale &amp; Date</th><th className="py-3 px-4">Seller</th><th className="py-3 px-4">Customer</th><th className="py-3 px-4 text-right">Qty</th><th className="py-3 px-4 text-right">Bill</th><th className="py-3 px-4 text-right">Paid</th><th className="py-3 px-4 text-right">Pending</th></tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {filteredSales.map((s) => (
                       <tr key={s.id}>
                         <td className="py-2.5 px-4 font-medium">{s.sale_code}<div className="text-[11px] text-slate-400">{s.sale_date}</div></td>
-                        <td className="py-2.5 px-4">{s.seller_name} <span className="text-[11px] text-slate-400 capitalize">({s.seller_category})</span></td>
+                        <td className="py-2.5 px-4">{s.seller_name}</td>
                         <td className="py-2.5 px-4">{s.customer_name}</td>
                         <td className="py-2.5 px-4 text-right">{fmtQty(s.quantity)}</td>
                         <td className="py-2.5 px-4 text-right font-semibold">{fmtCur(s.final_bill_amount)}</td>
@@ -512,12 +734,10 @@ export function ReportsPage() {
           )}
 
           {tab === 'volunteer' && (
-            <div className="bg-white rounded-2xl border border-slate-200 overflow-x-auto">
+            <div className="bg-white rounded-2xl border border-sky-100 overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 border-b border-slate-200 uppercase text-slate-500">
-                  <tr>
-                    <th className="py-3 px-3">Volunteer</th><th className="py-3 px-3 text-right">Issued</th><th className="py-3 px-3 text-right">Sold</th><th className="py-3 px-3 text-right">Ret.</th><th className="py-3 px-3 text-right">Rem. Stk</th><th className="py-3 px-3 text-right">Sales</th><th className="py-3 px-3 text-right">Std Profit</th><th className="py-3 px-3 text-right">Extra</th><th className="py-3 px-3 text-right">Collected</th><th className="py-3 px-3 text-right">Deposited</th><th className="py-3 px-3 text-right">Cust. Due</th><th className="py-3 px-3 text-right">Cash Held</th>
-                  </tr>
+                <thead className="bg-sky-50/70 border-b border-sky-100 uppercase text-slate-500">
+                  <tr><th className="py-3 px-3">Volunteer</th><th className="py-3 px-3 text-right">Issued</th><th className="py-3 px-3 text-right">Sold</th><th className="py-3 px-3 text-right">Rem. Stk</th><th className="py-3 px-3 text-right">Sales</th><th className="py-3 px-3 text-right">Extra</th><th className="py-3 px-3 text-right">Collected</th><th className="py-3 px-3 text-right">Deposited</th><th className="py-3 px-3 text-right">Cash Held</th></tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {filteredVols.map((v) => (
@@ -525,15 +745,12 @@ export function ReportsPage() {
                       <td className="py-2.5 px-3"><div className="font-semibold">{v.volunteer_name}</div><div className="text-[11px] text-slate-400 capitalize">{v.volunteer_code} • {v.category}</div></td>
                       <td className="py-2.5 px-3 text-right">{fmtQty(v.qty_issued)}</td>
                       <td className="py-2.5 px-3 text-right font-semibold text-emerald-700">{fmtQty(v.qty_sold)}</td>
-                      <td className="py-2.5 px-3 text-right">{fmtQty(Number(v.qty_returned_good) + Number(v.qty_returned_damaged))}</td>
                       <td className="py-2.5 px-3 text-right font-semibold text-amber-800">{fmtQty(v.remaining_stock)}</td>
                       <td className="py-2.5 px-3 text-right font-semibold">{fmtCur(v.total_bill_value)}</td>
-                      <td className="py-2.5 px-3 text-right">{fmtCur(v.standard_profit_total)}</td>
                       <td className="py-2.5 px-3 text-right text-purple-700">{fmtCur(v.extra_contribution)}</td>
                       <td className="py-2.5 px-3 text-right">{fmtCur(v.total_customer_payments)}</td>
                       <td className="py-2.5 px-3 text-right text-emerald-700 font-semibold">{fmtCur(v.total_deposited)}</td>
-                      <td className="py-2.5 px-3 text-right text-amber-700">{fmtCur(v.customer_outstanding)}</td>
-                      <td className="py-2.5 px-3 text-right font-bold text-blue-900 bg-blue-50/40">{fmtCur(v.cash_held_by_volunteer)}</td>
+                      <td className="py-2.5 px-3 text-right font-bold text-sky-900 bg-sky-50/40">{fmtCur(v.cash_held_by_volunteer)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -542,10 +759,10 @@ export function ReportsPage() {
           )}
 
           {tab === 'category' && (
-            <div className="bg-white rounded-2xl border border-slate-200 overflow-x-auto">
+            <div className="bg-white rounded-2xl border border-sky-100 overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
-                  <tr><th className="py-3 px-4">Category</th><th className="py-3 px-4 text-right">Volunteers</th><th className="py-3 px-4 text-right">Qty Sold</th><th className="py-3 px-4 text-right">Sales Value</th><th className="py-3 px-4 text-right">Std Profit</th><th className="py-3 px-4 text-right">Extra</th><th className="py-3 px-4 text-right">Collected</th><th className="py-3 px-4 text-right">Deposited</th><th className="py-3 px-4 text-right">Cash Held</th></tr>
+                <thead className="bg-sky-50/70 border-b border-sky-100 text-xs uppercase text-slate-500">
+                  <tr><th className="py-3 px-4">Category</th><th className="py-3 px-4 text-right">Volunteers</th><th className="py-3 px-4 text-right">Qty Sold</th><th className="py-3 px-4 text-right">Sales</th><th className="py-3 px-4 text-right">Extra</th><th className="py-3 px-4 text-right">Deposited</th><th className="py-3 px-4 text-right">Cash Held</th></tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {catReport.map((c) => (
@@ -554,11 +771,9 @@ export function ReportsPage() {
                       <td className="py-3 px-4 text-right">{c.volunteer_count}</td>
                       <td className="py-3 px-4 text-right font-semibold">{fmtQty(c.qty_sold)}</td>
                       <td className="py-3 px-4 text-right font-bold">{fmtCur(c.total_bill_value)}</td>
-                      <td className="py-3 px-4 text-right text-emerald-700">{fmtCur(c.standard_profit_total)}</td>
                       <td className="py-3 px-4 text-right text-purple-700">{fmtCur(c.extra_contribution)}</td>
-                      <td className="py-3 px-4 text-right">{fmtCur(c.payments_collected)}</td>
                       <td className="py-3 px-4 text-right text-emerald-800 font-semibold">{fmtCur(c.deposits_made)}</td>
-                      <td className="py-3 px-4 text-right text-blue-800 font-semibold">{fmtCur(c.cash_held)}</td>
+                      <td className="py-3 px-4 text-right text-sky-800 font-semibold">{fmtCur(c.cash_held)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -567,17 +782,16 @@ export function ReportsPage() {
           )}
 
           {tab === 'customer' && (
-            <div className="bg-white rounded-2xl border border-slate-200 overflow-x-auto">
+            <div className="bg-white rounded-2xl border border-sky-100 overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
-                  <tr><th className="py-3 px-4">Customer</th><th className="py-3 px-4">Phone / Place</th><th className="py-3 px-4 text-right">Bills</th><th className="py-3 px-4 text-right">Qty</th><th className="py-3 px-4 text-right">Total Bill</th><th className="py-3 px-4 text-right">Paid</th><th className="py-3 px-4 text-right">Outstanding</th></tr>
+                <thead className="bg-sky-50/70 border-b border-sky-100 text-xs uppercase text-slate-500">
+                  <tr><th className="py-3 px-4">Customer</th><th className="py-3 px-4">Phone / Place</th><th className="py-3 px-4 text-right">Qty</th><th className="py-3 px-4 text-right">Bill</th><th className="py-3 px-4 text-right">Paid</th><th className="py-3 px-4 text-right">Due</th></tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {filteredCusts.map((c) => (
                     <tr key={c.customer_id}>
                       <td className="py-2.5 px-4 font-semibold">{c.customer_name}<div className="text-xs text-slate-400">{c.customer_code}</div></td>
                       <td className="py-2.5 px-4 text-xs text-slate-600">{c.customer_phone || '—'}<div>{c.customer_place || ''}</div></td>
-                      <td className="py-2.5 px-4 text-right">{c.total_purchases}</td>
                       <td className="py-2.5 px-4 text-right">{fmtQty(c.total_quantity)}</td>
                       <td className="py-2.5 px-4 text-right font-semibold">{fmtCur(c.total_bill_value)}</td>
                       <td className="py-2.5 px-4 text-right text-emerald-700">{fmtCur(c.total_paid)}</td>
@@ -590,47 +804,37 @@ export function ReportsPage() {
           )}
 
           {tab === 'payment' && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                {(['cash', 'upi', 'bank', 'other'] as const).map((m) => (
-                  <div key={m} className="bg-white p-3.5 rounded-2xl border border-slate-200">
-                    <p className="text-xs text-slate-500 uppercase">{m} Collections</p>
-                    <p className="text-lg font-bold text-emerald-800">{fmtCur(filteredPayments.filter((p) => p.payment_method === m).reduce((a, p) => a + Number(p.amount_received), 0))}</p>
-                  </div>
-                ))}
-              </div>
-              <div className="bg-white rounded-2xl border border-slate-200 overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
-                    <tr><th className="py-3 px-4">ID &amp; Date</th><th className="py-3 px-4">Customer &amp; Sale</th><th className="py-3 px-4">Method / Channel</th><th className="py-3 px-4 text-right">Amount</th></tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {filteredPayments.map((p) => (
-                      <tr key={p.id}>
-                        <td className="py-2.5 px-4 font-semibold">{p.payment_code}<div className="text-xs text-slate-400">{p.payment_date}</div></td>
-                        <td className="py-2.5 px-4">{p.customer.full_name} <span className="text-xs text-slate-400">({p.sale.sale_code})</span></td>
-                        <td className="py-2.5 px-4 text-xs uppercase">{p.payment_method} • {p.collection_channel === 'institution_direct' ? 'Direct' : 'Volunteer'}</td>
-                        <td className="py-2.5 px-4 text-right font-bold text-emerald-800">{fmtCur(p.amount_received)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+            <div className="bg-white rounded-2xl border border-sky-100 overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-sky-50/70 border-b border-sky-100 text-xs uppercase text-slate-500">
+                  <tr><th className="py-3 px-4">ID &amp; Date</th><th className="py-3 px-4">Customer &amp; Sale</th><th className="py-3 px-4">Method</th><th className="py-3 px-4 text-right">Amount</th></tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {filteredPayments.map((p) => (
+                    <tr key={p.id}>
+                      <td className="py-2.5 px-4 font-semibold">{p.payment_code}<div className="text-xs text-slate-400">{p.payment_date}</div></td>
+                      <td className="py-2.5 px-4">{p.customer.full_name} <span className="text-xs text-slate-400">({p.sale.sale_code})</span></td>
+                      <td className="py-2.5 px-4 text-xs uppercase">{p.payment_method}</td>
+                      <td className="py-2.5 px-4 text-right font-bold text-emerald-800">{fmtCur(p.amount_received)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           )}
 
           {tab === 'deposit' && (
-            <div className="bg-white rounded-2xl border border-slate-200 overflow-x-auto">
+            <div className="bg-white rounded-2xl border border-sky-100 overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
-                  <tr><th className="py-3 px-4">Deposit ID &amp; Date</th><th className="py-3 px-4">Volunteer</th><th className="py-3 px-4">Method &amp; Received By</th><th className="py-3 px-4 text-right">Amount</th></tr>
+                <thead className="bg-sky-50/70 border-b border-sky-100 text-xs uppercase text-slate-500">
+                  <tr><th className="py-3 px-4">ID &amp; Date</th><th className="py-3 px-4">Volunteer</th><th className="py-3 px-4">Method</th><th className="py-3 px-4 text-right">Amount</th></tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {filteredDeposits.map((d) => (
                     <tr key={d.id}>
                       <td className="py-2.5 px-4 font-semibold">{d.deposit_code}<div className="text-xs text-slate-400">{d.deposit_date}</div></td>
-                      <td className="py-2.5 px-4">{d.year_volunteer.volunteer.full_name} <span className="text-xs text-slate-400 capitalize">({d.year_volunteer.category})</span></td>
-                      <td className="py-2.5 px-4 text-xs uppercase">{d.payment_method} • {d.receiver?.full_name || 'Admin'}</td>
+                      <td className="py-2.5 px-4">{d.year_volunteer.volunteer.full_name}</td>
+                      <td className="py-2.5 px-4 text-xs uppercase">{d.payment_method}</td>
                       <td className="py-2.5 px-4 text-right font-bold text-emerald-800">{fmtCur(d.amount_deposited)}</td>
                     </tr>
                   ))}
@@ -640,10 +844,10 @@ export function ReportsPage() {
           )}
 
           {tab === 'stock' && (
-            <div className="bg-white rounded-2xl border border-slate-200 overflow-x-auto">
+            <div className="bg-white rounded-2xl border border-sky-100 overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
-                  <tr><th className="py-3 px-4">Product</th><th className="py-3 px-4 text-right">Purchased</th><th className="py-3 px-4 text-right">Issued</th><th className="py-3 px-4 text-right">Sold</th><th className="py-3 px-4 text-right">Returned (Good)</th><th className="py-3 px-4 text-right">Damaged / Adj</th><th className="py-3 px-4 text-right">Closing Inst.</th><th className="py-3 px-4 text-right">Vol. Balance</th></tr>
+                <thead className="bg-sky-50/70 border-b border-sky-100 text-xs uppercase text-slate-500">
+                  <tr><th className="py-3 px-4">Product</th><th className="py-3 px-4 text-right">Purchased</th><th className="py-3 px-4 text-right">Issued</th><th className="py-3 px-4 text-right">Sold</th><th className="py-3 px-4 text-right">Inst. Usable</th><th className="py-3 px-4 text-right">With Vols</th></tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {instStock.map((s) => (
@@ -652,9 +856,7 @@ export function ReportsPage() {
                       <td className="py-3 px-4 text-right">{fmtQty(s.purchased_qty)}</td>
                       <td className="py-3 px-4 text-right">{fmtQty(s.issued_qty)}</td>
                       <td className="py-3 px-4 text-right text-emerald-700 font-semibold">{fmtQty(s.sold_qty)}</td>
-                      <td className="py-3 px-4 text-right">{fmtQty(s.returned_good_qty)}</td>
-                      <td className="py-3 px-4 text-right text-red-600">{fmtQty(s.damaged_lost_qty)}</td>
-                      <td className="py-3 px-4 text-right font-bold text-emerald-900 bg-emerald-50/40">{fmtQty(s.institution_usable_stock)}</td>
+                      <td className="py-3 px-4 text-right font-bold text-sky-900 bg-sky-50/40">{fmtQty(s.institution_usable_stock)}</td>
                       <td className="py-3 px-4 text-right font-semibold text-amber-800">{fmtQty(s.volunteer_holding_stock)}</td>
                     </tr>
                   ))}
@@ -664,80 +866,18 @@ export function ReportsPage() {
           )}
 
           {tab === 'contribution' && (
-            <div className="space-y-4">
-              <div className="bg-purple-50 border border-purple-200 rounded-2xl p-4 flex justify-between items-center">
-                <span className="text-sm font-semibold text-purple-900">Total Explicitly Recorded Extra Contributions</span>
-                <span className="text-2xl font-bold text-purple-900">{fmtCur(contribSales.reduce((a, s) => a + Number(s.extra_contribution), 0))}</span>
-              </div>
-              <div className="bg-white rounded-2xl border border-slate-200 overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
-                    <tr><th className="py-3 px-4">Sale &amp; Date</th><th className="py-3 px-4">Customer</th><th className="py-3 px-4">Volunteer &amp; Category</th><th className="py-3 px-4 text-right">Extra Contribution</th></tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {contribSales.map((s) => (
-                      <tr key={s.id}>
-                        <td className="py-2.5 px-4 font-semibold">{s.sale_code} <span className="text-xs text-slate-400">({s.sale_date})</span></td>
-                        <td className="py-2.5 px-4">{s.customer_name}</td>
-                        <td className="py-2.5 px-4">{s.seller_name} <span className="text-xs text-slate-400 capitalize">({s.seller_category})</span></td>
-                        <td className="py-2.5 px-4 text-right font-bold text-purple-800">{fmtCur(s.extra_contribution)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-
-          {tab === 'profit' && (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-              <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
-                <h2 className="font-bold text-slate-900 flex items-center gap-2"><TrendingUp className="w-4 h-4 text-emerald-700" /> Verified Profit Statement</h2>
-                <div className="space-y-2 text-sm">
-                  <div className="flex justify-between py-1.5 border-b border-slate-100"><span className="text-slate-600">Standard Sales Revenue</span><span className="font-semibold">{fmtCur(profitSummary.stdSales)}</span></div>
-                  <div className="flex justify-between py-1.5 border-b border-slate-100"><span className="text-slate-600">Standard Profit Earned</span><span className="font-bold text-emerald-700">{fmtCur(profitSummary.stdProfit)}</span></div>
-                  <div className="flex justify-between py-1.5 border-b border-slate-100"><span className="text-slate-600">+ Extra Contributions</span><span className="font-bold text-purple-700">{fmtCur(profitSummary.extra)}</span></div>
-                  <div className="flex justify-between py-1.5 border-b border-slate-100 bg-slate-50 px-2 rounded"><span className="font-semibold">Total Profit Before Expenses</span><span className="font-bold">{fmtCur(profitSummary.grossProfit)}</span></div>
-                  <div className="flex justify-between py-1.5 border-b border-slate-100"><span className="text-red-700">− Expenses</span><span className="font-bold text-red-700">{fmtCur(profitSummary.expTotal)}</span></div>
-                  <div className="flex justify-between py-3 px-3 rounded-xl bg-emerald-900 text-white text-base font-bold"><span>NET CHALLENGE PROFIT</span><span>{fmtCur(profitSummary.netProfit)}</span></div>
-                </div>
-              </div>
-              <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
-                <h2 className="font-bold text-slate-900">Cash Flow vs Sales Distinction</h2>
-                <div className="space-y-2 text-sm">
-                  <div className="flex justify-between py-1.5 border-b border-slate-100"><span className="text-slate-600">Final Billed Sales Value</span><span className="font-semibold">{fmtCur(profitSummary.finalBills)}</span></div>
-                  <div className="flex justify-between py-1.5 border-b border-slate-100"><span className="text-slate-600">Actual Customer Cash Received</span><span className="font-bold text-emerald-700">{fmtCur(profitSummary.cashReceived)}</span></div>
-                  <div className="flex justify-between py-1.5 border-b border-slate-100"><span className="text-slate-600">Customer Outstanding Dues</span><span className="font-bold text-amber-700">{fmtCur(profitSummary.pending)}</span></div>
-                  <div className="flex justify-between py-1.5 border-b border-slate-100"><span className="text-slate-600">Volunteer Deposits Handed to Institution</span><span className="font-bold text-blue-700">{fmtCur(profitSummary.depTotal)}</span></div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {tab === 'settlement' && (
-            <div className="bg-white rounded-2xl border border-slate-200 overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 border-b border-slate-200 uppercase text-slate-500">
-                  <tr>
-                    <th className="py-3 px-3">Volunteer</th><th className="py-3 px-3 text-right">Issued</th><th className="py-3 px-3 text-right">Sold</th><th className="py-3 px-3 text-right">Rem. Stock</th><th className="py-3 px-3 text-right">Sales</th><th className="py-3 px-3 text-right">Cust. Due</th><th className="py-3 px-3 text-right">Deposited</th><th className="py-3 px-3 text-right">Cash Held</th><th className="py-3 px-3">Status</th>
-                  </tr>
+            <div className="bg-white rounded-2xl border border-sky-100 overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-sky-50/70 border-b border-sky-100 text-xs uppercase text-slate-500">
+                  <tr><th className="py-3 px-4">Sale &amp; Date</th><th className="py-3 px-4">Customer</th><th className="py-3 px-4">Volunteer</th><th className="py-3 px-4 text-right">Extra Contrib.</th></tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {filteredSettlements.map((s) => (
-                    <tr key={s.year_volunteer_id}>
-                      <td className="py-2.5 px-3 font-semibold">{s.volunteer_name}<div className="text-[11px] text-slate-400 capitalize">{s.volunteer_code} • {s.category}</div></td>
-                      <td className="py-2.5 px-3 text-right">{fmtQty(s.qty_issued)}</td>
-                      <td className="py-2.5 px-3 text-right text-emerald-700 font-semibold">{fmtQty(s.qty_sold)}</td>
-                      <td className="py-2.5 px-3 text-right font-bold">{fmtQty(s.remaining_stock)}</td>
-                      <td className="py-2.5 px-3 text-right">{fmtCur(s.total_bill_value)}</td>
-                      <td className="py-2.5 px-3 text-right text-amber-700">{fmtCur(s.customer_outstanding)}</td>
-                      <td className="py-2.5 px-3 text-right text-emerald-700 font-semibold">{fmtCur(s.total_deposited)}</td>
-                      <td className="py-2.5 px-3 text-right font-bold text-blue-900">{fmtCur(s.cash_held_by_volunteer)}</td>
-                      <td className="py-2.5 px-3">
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${s.settlement_status === 'completed' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
-                          {s.settlement_status}
-                        </span>
-                      </td>
+                  {contribSales.map((s) => (
+                    <tr key={s.id}>
+                      <td className="py-2.5 px-4 font-semibold">{s.sale_code}</td>
+                      <td className="py-2.5 px-4">{s.customer_name}</td>
+                      <td className="py-2.5 px-4">{s.seller_name}</td>
+                      <td className="py-2.5 px-4 text-right font-bold text-purple-800">{fmtCur(s.extra_contribution)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -745,50 +885,45 @@ export function ReportsPage() {
             </div>
           )}
 
-          {tab === 'ranking' && (
-            <div className="space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200">
-                <span className="font-bold text-sm text-slate-900 flex items-center gap-2"><Trophy className="w-4 h-4 text-amber-500" /> Leaderboard Ranking Criteria</span>
-                <div className="flex gap-1.5">
-                  {[
-                    { id: 'total_bill_value', label: 'Total Sales (₹)' },
-                    { id: 'qty_sold', label: 'Quantity Sold' },
-                    { id: 'extra_contribution', label: 'Extra Contribution' },
-                  ].map((opt) => (
-                    <button key={opt.id} onClick={() => setRankBy(opt.id as typeof rankBy)} className={`px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer ${rankBy === opt.id ? 'bg-emerald-700 text-white' : 'bg-slate-100 text-slate-600'}`}>
-                      {opt.label}
-                    </button>
+          {tab === 'profit' && (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <div className="bg-white rounded-2xl border border-sky-100 p-5 space-y-2.5 text-sm">
+                <h2 className="font-bold text-slate-900 flex items-center gap-2"><TrendingUp className="w-4 h-4 text-sky-700" /> Profit Statement</h2>
+                <div className="flex justify-between py-1.5 border-b border-slate-100"><span>Standard Profit</span><strong className="text-emerald-700">{fmtCur(profitSummary.stdProfit)}</strong></div>
+                <div className="flex justify-between py-1.5 border-b border-slate-100"><span>+ Extra Contributions</span><strong className="text-purple-700">{fmtCur(profitSummary.extra)}</strong></div>
+                <div className="flex justify-between py-1.5 border-b border-slate-100"><span>− Expenses</span><strong className="text-red-700">{fmtCur(profitSummary.expTotal)}</strong></div>
+                <div className="flex justify-between py-3 px-3 rounded-xl bg-gradient-to-r from-[#262254] to-[#0284c7] text-white font-bold"><span>NET PROFIT</span><span>{fmtCur(profitSummary.netProfit)}</span></div>
+              </div>
+              <div className="bg-white rounded-2xl border border-sky-100 p-5 space-y-2.5 text-sm">
+                <h2 className="font-bold text-slate-900">Cash Summary</h2>
+                <div className="flex justify-between py-1.5 border-b border-slate-100"><span>Total Billed</span><strong>{fmtCur(profitSummary.finalBills)}</strong></div>
+                <div className="flex justify-between py-1.5 border-b border-slate-100"><span>Customer Cash Received</span><strong className="text-emerald-700">{fmtCur(profitSummary.cashReceived)}</strong></div>
+                <div className="flex justify-between py-1.5 border-b border-slate-100"><span>Customer Pending</span><strong className="text-amber-700">{fmtCur(profitSummary.pending)}</strong></div>
+                <div className="flex justify-between py-1.5"><span>Volunteer Deposits</span><strong className="text-sky-700">{fmtCur(profitSummary.depTotal)}</strong></div>
+              </div>
+            </div>
+          )}
+
+          {tab === 'settlement' && (
+            <div className="bg-white rounded-2xl border border-sky-100 overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-sky-50/70 border-b border-sky-100 uppercase text-slate-500">
+                  <tr><th className="py-3 px-3">Volunteer</th><th className="py-3 px-3 text-right">Sold</th><th className="py-3 px-3 text-right">Rem. Stk</th><th className="py-3 px-3 text-right">Sales</th><th className="py-3 px-3 text-right">Deposited</th><th className="py-3 px-3 text-right">Cash Held</th><th className="py-3 px-3">Status</th></tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {filteredSettlements.map((s) => (
+                    <tr key={s.year_volunteer_id}>
+                      <td className="py-2.5 px-3 font-semibold">{s.volunteer_name}</td>
+                      <td className="py-2.5 px-3 text-right">{fmtQty(s.qty_sold)}</td>
+                      <td className="py-2.5 px-3 text-right font-bold">{fmtQty(s.remaining_stock)}</td>
+                      <td className="py-2.5 px-3 text-right">{fmtCur(s.total_bill_value)}</td>
+                      <td className="py-2.5 px-3 text-right text-emerald-700 font-semibold">{fmtCur(s.total_deposited)}</td>
+                      <td className="py-2.5 px-3 text-right font-bold text-sky-900">{fmtCur(s.cash_held_by_volunteer)}</td>
+                      <td className="py-2.5 px-3 uppercase font-bold text-[10px]">{s.settlement_status}</td>
+                    </tr>
                   ))}
-                </div>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                {topByCategory.map(({ category, winner }) => (
-                  <div key={category} className="bg-gradient-to-br from-amber-50 to-white rounded-2xl border border-amber-200 p-4">
-                    <p className="text-xs font-bold uppercase text-amber-800">Top {category}</p>
-                    <p className="font-bold text-slate-900 text-base mt-1 truncate">{winner ? winner.volunteer_name : 'No sales yet'}</p>
-                    {winner && <p className="text-xs text-slate-600 mt-0.5">{fmtQty(winner.qty_sold)} qty • {fmtCur(winner.total_bill_value)}</p>}
-                  </div>
-                ))}
-              </div>
-              <div className="bg-white rounded-2xl border border-slate-200 overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
-                    <tr><th className="py-3 px-4">Rank</th><th className="py-3 px-4">Volunteer</th><th className="py-3 px-4">Category</th><th className="py-3 px-4 text-right">Qty Sold</th><th className="py-3 px-4 text-right">Total Sales</th><th className="py-3 px-4 text-right">Extra Contribution</th></tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {rankedVolunteers.map((v, idx) => (
-                      <tr key={v.year_volunteer_id} className={idx < 3 ? 'bg-amber-50/30' : ''}>
-                        <td className="py-3 px-4 font-bold">#{idx + 1}</td>
-                        <td className="py-3 px-4 font-semibold">{v.volunteer_name}<div className="text-xs text-slate-400">{v.class_name || v.volunteer_code}</div></td>
-                        <td className="py-3 px-4 capitalize text-xs font-semibold text-slate-600">{v.category}</td>
-                        <td className="py-3 px-4 text-right font-semibold">{fmtQty(v.qty_sold)}</td>
-                        <td className="py-3 px-4 text-right font-bold text-emerald-800">{fmtCur(v.total_bill_value)}</td>
-                        <td className="py-3 px-4 text-right font-semibold text-purple-700">{fmtCur(v.extra_contribution)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                </tbody>
+              </table>
             </div>
           )}
         </>
