@@ -217,6 +217,36 @@ export function ReportsPage() {
   }, [yearVols]);
 
   const enrichedVols = useMemo(() => {
+    const kgByYvId = new Map<string, number>();
+    const kgByName = new Map<string, number>();
+
+    for (const s of (sales ?? []) as any[]) {
+      const qty = Number(s.quantity ?? s.qty ?? 0);
+      let unitKg = 1;
+      if (Number(s.weight_kg) > 0) {
+        unitKg = Number(s.weight_kg);
+      } else if (Number(s.weight_grams) > 0) {
+        unitKg = Number(s.weight_grams) / 1000;
+      } else {
+        const label = `${s.pack_size || ''} ${s.product_name || ''} ${s.unit || ''}`.toLowerCase();
+        const gMatch = label.match(/(\d+(?:\.\d+)?)\s*(?:g|gm|gram|grams)\b/);
+        const kgMatch = label.match(/(\d+(?:\.\d+)?)\s*kg\b/);
+        if (gMatch) unitKg = parseFloat(gMatch[1]) / 1000;
+        else if (kgMatch) unitKg = parseFloat(kgMatch[1]);
+        else if (label.includes('half') || label.includes('500')) unitKg = 0.5;
+        else if (label.includes('250')) unitKg = 0.25;
+      }
+      const kg = qty * unitKg;
+      if (s.year_volunteer_id) {
+        const key = String(s.year_volunteer_id);
+        kgByYvId.set(key, (kgByYvId.get(key) || 0) + kg);
+      }
+      if (s.volunteer_name) {
+        const nameKey = String(s.volunteer_name).trim().toLowerCase();
+        kgByName.set(nameKey, (kgByName.get(nameKey) || 0) + kg);
+      }
+    }
+
     return volFin.map((v) => {
       const yv = yvMap.get(v.year_volunteer_id);
       const classDept = [yv?.class_name, yv?.department].filter(Boolean).join(' • ') || v.class_name || v.department || 'Unassigned';
@@ -225,14 +255,14 @@ export function ReportsPage() {
         class_name: yv?.class_name || v.class_name || '',
         department: yv?.department || v.department || '',
         class_dept: classDept,
-        qty_sold: Number(v.qty_sold ?? v.total_qty_sold ?? v.total_quantity ?? 0),
+        qty_sold: Number((kgByYvId.get(String(v.year_volunteer_id ?? '')) ?? kgByName.get(String(v.volunteer_name ?? yv?.volunteer?.full_name ?? '').trim().toLowerCase()) ?? Number(v.qty_sold ?? v.total_qty_sold ?? v.total_quantity ?? 0)).toFixed(2)),
         total_bill_value: Number(v.total_bill_value ?? 0),
         extra_contribution: Number(v.extra_contribution ?? v.total_extra_contribution ?? 0),
         collected: Number(v.total_paid ?? v.amount_collected ?? v.customer_payments ?? 0),
         pending: Number(v.customer_pending ?? v.pending_amount ?? v.balance_due ?? 0),
       };
     });
-  }, [volFin, yvMap]);
+  }, [volFin, yvMap, sales]);
 
   // Derived Category & Class/Dept aggregations
   const categorySummary = useMemo(() => {
@@ -368,7 +398,7 @@ export function ReportsPage() {
       const list = tab === 'extra' ? extraSales : filteredSales;
       return {
         title: tab === 'extra' ? 'Extra Contribution Report' : 'Sales Report',
-        headers: ['Date', 'Code', 'C/O Seller', 'Buyer', 'Product', 'Qty', 'Bill', 'Extra', 'Paid', 'Pending'],
+        headers: ['Date', 'Code', 'C/O Seller', 'Buyer', 'Product', 'KG', 'Bill', 'Extra', 'Paid', 'Pending'],
         rows: list.map((s) => [
           s.sale_date,
           s.sale_code,
@@ -643,7 +673,7 @@ export function ReportsPage() {
                     <div>
                       <p className="text-sm font-black text-slate-900">{v.volunteer_name}</p>
                       <p className="text-[11px] text-slate-500">
-                        {String(v.category || '').toUpperCase()} • {fmtQty(v.qty_sold)} qty
+                        {String(v.category || '').toUpperCase()} • {fmtQty(v.qty_sold)} kg
                       </p>
                     </div>
                   </div>
@@ -672,7 +702,7 @@ export function ReportsPage() {
                     <div>
                       <p className="text-sm font-black text-slate-900 uppercase">{c.category}</p>
                       <p className="text-[11px] text-slate-500">
-                        {c.count} Volunteers • {fmtQty(c.qty)} qty
+                        {c.count} Volunteers • {fmtQty(c.qty)} kg
                       </p>
                     </div>
                   </div>
@@ -701,7 +731,7 @@ export function ReportsPage() {
                     <div>
                       <p className="text-sm font-black text-slate-900">{cd.label}</p>
                       <p className="text-[11px] text-slate-500">
-                        {cd.count} Volunteers • {fmtQty(cd.qty)} qty
+                        {cd.count} Volunteers • {fmtQty(cd.qty)} kg
                       </p>
                     </div>
                   </div>
@@ -725,7 +755,7 @@ export function ReportsPage() {
                 <th className="py-2.5 px-3">Sale &amp; Date</th>
                 <th className="py-2.5 px-3">C/O Seller</th>
                 <th className="py-2.5 px-3">Buyer</th>
-                <th className="py-2.5 px-3 text-right">Qty</th>
+                <th className="py-2.5 px-3 text-right">KG</th>
                 <th className="py-2.5 px-3 text-right">Bill</th>
                 <th className="py-2.5 px-3 text-right">Paid</th>
                 <th className="py-2.5 px-3 text-right">Pending</th>
@@ -785,7 +815,7 @@ export function ReportsPage() {
               <tr>
                 <th className="py-2.5 px-3">Volunteer (Click for C/O Sales)</th>
                 <th className="py-2.5 px-3">Category</th>
-                <th className="py-2.5 px-3 text-right">Qty</th>
+                <th className="py-2.5 px-3 text-right">KG</th>
                 <th className="py-2.5 px-3 text-right">Total Sales</th>
                 <th className="py-2.5 px-3 text-right">Extra</th>
                 <th className="py-2.5 px-3 text-right">Pending</th>
@@ -829,7 +859,7 @@ export function ReportsPage() {
               <tr>
                 <th className="py-2.5 px-3">Category (Click to view list)</th>
                 <th className="py-2.5 px-3 text-right">Volunteers</th>
-                <th className="py-2.5 px-3 text-right">Qty</th>
+                <th className="py-2.5 px-3 text-right">KG</th>
                 <th className="py-2.5 px-3 text-right">Total Sales</th>
                 <th className="py-2.5 px-3 text-right">Extra</th>
                 <th className="py-2.5 px-3 text-right">Pending</th>
