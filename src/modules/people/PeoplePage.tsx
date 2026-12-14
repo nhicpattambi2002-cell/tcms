@@ -278,6 +278,24 @@ export function PeoplePage() {
     },
   });
 
+  const deleteCustMutation = useMutation({
+    mutationFn: async (custId: string) => {
+      const { error } = await supabase
+        .from('customers')
+        .delete()
+        .eq('id', custId);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['customers'] });
+      queryClient.invalidateQueries({ queryKey: ['cust_financial'] });
+      setViewCust(null);
+    },
+    onError: (e: any) => {
+      alert(e?.message || 'Cannot delete customer (linked sales may exist).');
+    },
+  });
+
   const deleteVolMutation = useMutation({
     mutationFn: async (yvId: string) => {
       const { error } = await supabase
@@ -902,6 +920,23 @@ export function PeoplePage() {
                 <div className="p-2.5 rounded-xl bg-slate-50"><p className="text-slate-500">Total Bill</p><p className="font-bold text-sm">{fmtCur(activeCustStat?.total_bill_value)}</p></div>
                 <div className="p-2.5 rounded-xl bg-emerald-50"><p className="text-emerald-700">Paid</p><p className="font-bold text-sm text-emerald-900">{fmtCur(activeCustStat?.total_paid)}</p></div>
                 <div className="p-2.5 rounded-xl bg-amber-50"><p className="text-amber-700">Pending</p><p className="font-bold text-sm text-amber-900">{fmtCur(activeCustStat?.outstanding_balance)}</p></div>
+                {viewCust && (
+                  <div className="col-span-full pt-2">
+                    <button
+                      onClick={() => {
+                        const cname = (viewCust as any).full_name || (viewCust as any).name || 'this customer';
+                        if (confirm(`Delete customer "${cname}"?`)) {
+                          deleteCustMutation.mutate(viewCust.id);
+                        }
+                      }}
+                      disabled={deleteCustMutation.isPending}
+                      className="w-full py-2.5 px-3 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      {deleteCustMutation.isPending ? 'Deleting...' : 'Delete Customer'}
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           </div>
