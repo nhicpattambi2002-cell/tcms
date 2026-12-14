@@ -852,6 +852,22 @@ export function PeoplePage() {
                     </button>
                   </div>
                 )}
+                {viewVol && (
+                  <div className="col-span-full pt-2">
+                    <button
+                      onClick={() => {
+                        if (confirm(`Delete volunteer "${viewVol.volunteer?.full_name || 'this volunteer'}" from this year?`)) {
+                          deleteVolMutation.mutate(viewVol.id);
+                        }
+                      }}
+                      disabled={deleteVolMutation.isPending}
+                      className="w-full py-2.5 px-3 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      {deleteVolMutation.isPending ? 'Deleting...' : 'Delete Volunteer'}
+                    </button>
+                  </div>
+                )}
                 <div className="p-2.5 rounded-xl bg-amber-50"><p className="text-[11px] text-amber-800">Stock Bal</p><p className="font-bold text-amber-900">{fmtQty(activeVolStat?.remaining_stock)}</p></div>
               </div>
               <div className="grid grid-cols-2 gap-2 text-xs">
