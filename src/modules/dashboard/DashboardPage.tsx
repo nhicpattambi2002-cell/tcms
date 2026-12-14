@@ -106,7 +106,7 @@ export function DashboardPage() {
   const topPerformers = useMemo(() => {
     return [...volFin]
       .filter((v) => Number(v.total_bill_value) > 0)
-      .sort((a, b) => Number(b.total_bill_value) - Number(a.total_bill_value))
+      .sort((a, b) => (Number(b.qty_sold) - Number(a.qty_sold)) || (Number(b.total_bill_value) - Number(a.total_bill_value)))
       .slice(0, 3);
   }, [volFin]);
 
