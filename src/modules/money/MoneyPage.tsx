@@ -73,7 +73,7 @@ export function MoneyPage() {
           .order('sale_date', { ascending: false }),
         supabase
           .from('sales')
-          .select('id, sale_code, year_volunteer:year_volunteers(volunteer:volunteers(full_name)), customer:customers(full_name), product:products(*)')
+          .select('id, sale_code, year_volunteer:year_volunteers(volunteer:volunteers(full_name)), customer:customers(full_name), sale_items(quantity, product:products(name, pack_size, unit))')
           .eq('challenge_year_id', selectedYear!.id),
       ]);
       if (error) throw error;
@@ -99,9 +99,8 @@ export function MoneyPage() {
             '',
           product_name:
             row.product_name ||
-            match.product?.product_name ||
-            match.product?.name ||
-            match.product?.pack_size ||
+            match.sale_items?.[0]?.product?.name ||
+            match.sale_items?.[0]?.product?.pack_size ||
             '',
           customer_name:
             row.customer_name ||
