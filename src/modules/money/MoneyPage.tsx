@@ -20,10 +20,31 @@ export function MoneyPage() {
   const qc = useQueryClient();
   const { selectedYear, isReadOnlyYear } = useYear();
 
-  const [tab, setTab] = useState<'pending' | 'expenses'>('pending');
+  const [tab, setTab] = useState<'pending' | 'delivery' | 'expenses'>('pending');
   const [search, setSearch] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [deliveredIds, setDeliveredIds] = useState<Record<string, boolean>>(() => {
+    try {
+      const raw = localStorage.getItem('tcms_delivered_sales_v1');
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  const toggleDelivered = (saleId: string) => {
+    setDeliveredIds((prev) => {
+      const next = { ...prev, [saleId]: !prev[saleId] };
+      if (!next[saleId]) delete next[saleId];
+      try {
+        localStorage.setItem('tcms_delivered_sales_v1', JSON.stringify(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
 
   // Quick Collect Modal state
   const [collectTarget, setCollectTarget] = useState<any | null>(null);
@@ -237,6 +258,15 @@ export function MoneyPage() {
           Credit / Pending ({pendingSales.length})
         </button>
         <button
+          onClick={() => setTab('delivery')}
+          className={`px-4 py-2 rounded-full text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
+            tab === 'delivery' ? 'bg-emerald-700 text-white' : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          <span>🚚</span>
+          Delivery ({activeSales.length})
+        </button>
+        <button
           onClick={() => setTab('expenses')}
           className={`px-4 py-2 rounded-full text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
             tab === 'expenses' ? 'bg-emerald-700 text-white' : 'text-slate-600 hover:text-slate-900'
@@ -393,6 +423,71 @@ export function MoneyPage() {
                   </tbody>
                 </table>
               </div>
+            </div>
+          )}
+        </div>
+      ) : tab === 'delivery' ? (
+        /* Delivery Tab */
+        <div className="bg-white rounded-[24px] border border-sky-100 p-4 space-y-3 shadow-xs">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-extrabold text-[#1e2952]">Delivery Tracking</h2>
+              <p className="text-[11px] text-slate-500">
+                Delivered: <strong className="text-emerald-700">{activeSales.filter((s: any) => deliveredIds[String(s.id)]).length}</strong> • Pending: <strong className="text-amber-700">{activeSales.filter((s: any) => !deliveredIds[String(s.id)]).length}</strong>
+              </p>
+            </div>
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search buyer, product or C/O..."
+              className="w-full sm:w-64 px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-sky-400"
+            />
+          </div>
+
+          {activeSales.length === 0 ? (
+            <div className="py-10 text-center text-xs text-slate-400">No sales recorded yet.</div>
+          ) : (
+            <div className="divide-y divide-slate-100">
+              {activeSales
+                .filter((s: any) => {
+                  const q = search.trim().toLowerCase();
+                  if (!q) return true;
+                  return (
+                    String(s.customer_name || '').toLowerCase().includes(q) ||
+                    String(s.volunteer_name || '').toLowerCase().includes(q) ||
+                    String(s.product_name || '').toLowerCase().includes(q)
+                  );
+                })
+                .map((s: any) => {
+                  const isDelivered = Boolean(deliveredIds[String(s.id)]);
+                  return (
+                    <div
+                      key={s.id}
+                      className={`py-3 flex items-center justify-between gap-3 ${isDelivered ? 'opacity-75' : ''}`}
+                    >
+                      <div className="min-w-0">
+                        <p className="font-bold text-xs sm:text-sm text-slate-900 truncate">
+                          {s.customer_name || 'Walk-in Customer'}
+                        </p>
+                        <p className="text-[11px] text-slate-500 truncate">
+                          {s.product_name || 'Product'} × {s.quantity} • C/O {s.volunteer_name || '—'} • {s.sale_date}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => toggleDelivered(String(s.id))}
+                        className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer transition-colors ${
+                          isDelivered
+                            ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                            : 'bg-sky-600 hover:bg-sky-700 text-white'
+                        }`}
+                      >
+                        {isDelivered ? '✓ Delivered' : 'Mark Delivered'}
+                      </button>
+                    </div>
+                  );
+                })}
             </div>
           )}
         </div>
