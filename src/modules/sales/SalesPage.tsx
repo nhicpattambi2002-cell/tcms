@@ -55,14 +55,51 @@ export function SalesPage() {
     queryKey: ['sales_summary', selectedYear?.id],
     enabled: Boolean(selectedYear?.id),
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from('v_sales_summary')
-        .select('*')
-        .eq('challenge_year_id', selectedYear!.id)
-        .eq('status', 'active').order('sale_date', { ascending: false })
-        .order('created_at', { ascending: false });
+      const [{ data, error }, { data: rawSales }] = await Promise.all([
+        supabase
+          .from('v_sales_summary')
+          .select('*')
+          .eq('challenge_year_id', selectedYear!.id)
+          .eq('status', 'active')
+          .order('sale_date', { ascending: false }),
+        supabase
+          .from('sales')
+          .select('id, sale_code, year_volunteer:year_volunteers(volunteer:volunteers(full_name)), customer:customers(full_name), product:products(*)')
+          .eq('challenge_year_id', selectedYear!.id),
+      ]);
       if (error) throw error;
-      return (data ?? []) as any[];
+
+      const byId = new Map<string, any>();
+      const byCode = new Map<string, any>();
+      for (const rs of (rawSales ?? []) as any[]) {
+        if (rs.id) byId.set(String(rs.id), rs);
+        if (rs.sale_code) byCode.set(String(rs.sale_code), rs);
+      }
+
+      return ((data ?? []) as any[]).map((row) => {
+        const match =
+          byId.get(String(row.id ?? row.sale_id ?? '')) ||
+          byCode.get(String(row.sale_code ?? '')) ||
+          {};
+        return {
+          ...row,
+          volunteer_name:
+            row.volunteer_name ||
+            row.seller_name ||
+            match.year_volunteer?.volunteer?.full_name ||
+            '',
+          product_name:
+            row.product_name ||
+            match.product?.product_name ||
+            match.product?.name ||
+            match.product?.pack_size ||
+            '',
+          customer_name:
+            row.customer_name ||
+            match.customer?.full_name ||
+            'Walk-in Customer',
+        };
+      });
     },
   });
 
