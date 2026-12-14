@@ -1,11 +1,9 @@
 window.addEventListener('vite:preloadError', () => {
-  if (!sessionStorage.getItem('tcms_chunk_reloaded')) {
-    sessionStorage.setItem('tcms_chunk_reloaded', '1');
+  const last = Number(sessionStorage.getItem('tcms_chunk_reloaded_at') || 0);
+  if (Date.now() - last > 30000) {
+    sessionStorage.setItem('tcms_chunk_reloaded_at', String(Date.now()));
     window.location.reload();
   }
-});
-window.addEventListener('load', () => {
-  sessionStorage.removeItem('tcms_chunk_reloaded');
 });
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
