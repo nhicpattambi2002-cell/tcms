@@ -149,16 +149,6 @@ export function MoneyPage() {
       if (!collectTarget) throw new Error('No sale selected');
       const amt = Number(payAmount);
       if (!amt || amt <= 0) throw new Error('Enter a valid amount');
-      const pending = Number(collectTarget.balance_due ?? collectTarget.pending_amount ?? 0);
-      const extraAdded = amt > pending ? amt - pending : 0;
-      if (extraAdded > 0) {
-        const currentExtra = Number(collectTarget.extra_contribution ?? 0);
-        const { error: exErr } = await supabase
-          .from('sales')
-          .update({ extra_contribution: currentExtra + extraAdded })
-          .eq('id', collectTarget.id);
-        if (exErr) throw exErr;
-      }
       const { error } = await supabase.rpc('record_customer_payment', {
         p_sale_id: collectTarget.id,
         p_payment_date: payDate,
