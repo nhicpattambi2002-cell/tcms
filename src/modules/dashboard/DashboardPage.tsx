@@ -36,7 +36,7 @@ export function DashboardPage() {
       const [{ data: salesData, error: sErr }, { data: prodData, error: pErr }] = await Promise.all([
         supabase
           .from('sales')
-          .select('quantity, product_id, status')
+          .select('*')
           .eq('challenge_year_id', selectedYear!.id),
         supabase.from('products').select('*'),
       ]);
@@ -50,8 +50,10 @@ export function DashboardPage() {
 
       let kg = 0;
       for (const row of (salesData ?? []) as any[]) {
-        if (String(row.status || '').toLowerCase() === 'cancelled') continue;
-        const qty = Number(row.quantity ?? 0);
+        const st = String(row.status ?? row.sale_status ?? '').toLowerCase();
+        if (st === 'cancelled' || st === 'canceled' || row.is_cancelled === true) continue;
+
+        const qty = Number(row.quantity ?? row.qty ?? 0);
         const prod = prodMap.get(String(row.product_id)) || {};
 
         let unitKg = 1;
@@ -215,7 +217,7 @@ export function DashboardPage() {
           <p className="text-4xl sm:text-5xl font-black tracking-tight text-slate-950 pt-1">{totalKgSold} kg</p>
 
           <p className="text-xs text-slate-500 font-medium">
-            Collected: <strong className="text-emerald-700">{fmtCur(overview?.total_customer_payments)}</strong>
+            Total: <strong className="text-slate-900">{fmtCur(Number(overview?.total_customer_payments ?? 0) + Number(overview?.total_customer_outstanding ?? 0))}</strong> • Collected: <strong className="text-emerald-700">{fmtCur(overview?.total_customer_payments)}</strong>
             {' • '}
             Pending: <strong className="text-amber-700">{fmtCur(overview?.total_customer_outstanding)}</strong>
           </p>
