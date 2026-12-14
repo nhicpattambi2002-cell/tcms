@@ -33,36 +33,23 @@ export function DashboardPage() {
     queryKey: ['dash_total_kg_sold', selectedYear?.id],
     enabled: !!selectedYear?.id,
     queryFn: async () => {
-      const [{ data: salesData, error: sErr }, { data: prodData, error: pErr }] = await Promise.all([
-        supabase
-          .from('sales')
-          .select('*')
-          .eq('challenge_year_id', selectedYear!.id),
-        supabase.from('products').select('*'),
-      ]);
-      if (sErr) throw sErr;
-      if (pErr) throw pErr;
-
-      const prodMap = new Map<string, any>();
-      for (const pr of (prodData ?? []) as any[]) {
-        prodMap.set(String(pr.id), pr);
-      }
+      const { data, error } = await supabase
+        .from('v_sales_summary')
+        .select('*')
+        .eq('challenge_year_id', selectedYear!.id)
+        .eq('status', 'active');
+      if (error) throw error;
 
       let kg = 0;
-      for (const row of (salesData ?? []) as any[]) {
-        const st = String(row.status ?? row.sale_status ?? '').toLowerCase();
-        if (st === 'cancelled' || st === 'canceled' || row.is_cancelled === true) continue;
-
+      for (const row of (data ?? []) as any[]) {
         const qty = Number(row.quantity ?? row.qty ?? 0);
-        const prod = prodMap.get(String(row.product_id)) || {};
-
         let unitKg = 1;
-        if (Number(prod.weight_kg) > 0) {
-          unitKg = Number(prod.weight_kg);
-        } else if (Number(prod.weight_grams) > 0) {
-          unitKg = Number(prod.weight_grams) / 1000;
+        if (Number(row.weight_kg) > 0) {
+          unitKg = Number(row.weight_kg);
+        } else if (Number(row.weight_grams) > 0) {
+          unitKg = Number(row.weight_grams) / 1000;
         } else {
-          const label = `${prod.pack_size || ''} ${prod.product_name || ''} ${prod.name || ''} ${prod.unit || ''}`.toLowerCase();
+          const label = `${row.pack_size || ''} ${row.product_name || ''} ${row.unit || ''}`.toLowerCase();
           const gMatch = label.match(/(\d+(?:\.\d+)?)\s*(?:g|gm|gram|grams)\b/);
           const kgMatch = label.match(/(\d+(?:\.\d+)?)\s*kg\b/);
           if (gMatch) unitKg = parseFloat(gMatch[1]) / 1000;
