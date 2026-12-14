@@ -376,7 +376,7 @@ export function MoneyPage() {
                           <td className="py-2.5 px-3 font-bold text-slate-900">{s.volunteer_name}</td>
                           <td className="py-2.5 px-3 text-slate-600">{s.customer_name || 'Walk-in'}</td>
                           <td className="py-2.5 px-3">
-                            {s.product_name} × <strong>{s.quantity}</strong>
+                            {s.product_name || s.product_label} × <strong>{s.packet_quantity ?? s.quantity}</strong> <span className="text-slate-400 text-[11px]">({s.quantity} kg)</span>
                           </td>
                           <td className="py-2.5 px-3 text-right font-semibold">
                             {fmtCur(s.final_bill_amount ?? s.total_bill_value ?? 0)}
@@ -507,7 +507,7 @@ export function MoneyPage() {
                           {s.customer_name || 'Walk-in Customer'}
                         </p>
                         <p className="text-[11px] text-slate-500 truncate">
-                          {s.product_name || 'Product'} × {s.quantity} • C/O {s.volunteer_name || '—'} • {s.sale_date}
+                          {s.product_name || s.product_label || 'Product'} × {s.packet_quantity ?? s.quantity} ({s.quantity} kg) • C/O {s.volunteer_name || '—'} • {s.sale_date}
                         </p>
                       </div>
                       <button
@@ -667,7 +667,7 @@ export function MoneyPage() {
                 C/O: {collectTarget.volunteer_name}
               </p>
               <p className="text-slate-600">
-                Buyer: {collectTarget.customer_name || 'Walk-in'} • {collectTarget.product_name} × {collectTarget.quantity}
+                Buyer: {collectTarget.customer_name || 'Walk-in'} • {collectTarget.product_name || collectTarget.product_label} × {collectTarget.packet_quantity ?? collectTarget.quantity} ({collectTarget.quantity} kg)
               </p>
               <p className="font-bold text-amber-700">
                 Pending Balance: {fmtCur(collectTarget.balance_due ?? collectTarget.pending_amount ?? 0)}
