@@ -305,7 +305,16 @@ export function ReportsPage() {
   }, [custFin, custDetails, search]);
 
   const extraSales = useMemo(
-    () => filteredSales.filter((s) => Number(s.extra_contribution || 0) > 0),
+    () =>
+      filteredSales
+        .map((s) => {
+          const bill = Number(s.final_bill_amount ?? s.total_bill_value ?? 0);
+          const paid = Number(s.amount_paid ?? s.total_paid ?? 0);
+          const overpaid = paid > bill ? paid - bill : 0;
+          const totalExtra = Number(s.extra_contribution || 0) + overpaid;
+          return { ...s, extra_contribution: totalExtra };
+        })
+        .filter((s) => Number(s.extra_contribution || 0) > 0),
     [filteredSales]
   );
 
