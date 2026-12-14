@@ -33,23 +33,41 @@ export function DashboardPage() {
     queryKey: ['dash_total_kg_sold', selectedYear?.id],
     enabled: !!selectedYear?.id,
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from('sales')
-        .select('quantity, product:products(*)')
-        .eq('challenge_year_id', selectedYear!.id)
-        .eq('status', 'active');
-      if (error) throw error;
+      const [{ data: salesData, error: sErr }, { data: prodData, error: pErr }] = await Promise.all([
+        supabase
+          .from('sales')
+          .select('quantity, product_id, status')
+          .eq('challenge_year_id', selectedYear!.id),
+        supabase.from('products').select('*'),
+      ]);
+      if (sErr) throw sErr;
+      if (pErr) throw pErr;
+
+      const prodMap = new Map<string, any>();
+      for (const pr of (prodData ?? []) as any[]) {
+        prodMap.set(String(pr.id), pr);
+      }
+
       let kg = 0;
-      for (const row of (data ?? []) as any[]) {
+      for (const row of (salesData ?? []) as any[]) {
+        if (String(row.status || '').toLowerCase() === 'cancelled') continue;
         const qty = Number(row.quantity ?? 0);
-        const prod = row.product || {};
-        const label = `${prod.pack_size || ''} ${prod.product_name || prod.name || ''}`.toLowerCase();
-        const gMatch = label.match(/(\d+(?:\.\d+)?)\s*(?:g|gm|gram)\b/);
-        const kgMatch = label.match(/(\d+(?:\.\d+)?)\s*kg\b/);
+        const prod = prodMap.get(String(row.product_id)) || {};
+
         let unitKg = 1;
-        if (gMatch) unitKg = parseFloat(gMatch[1]) / 1000;
-        else if (kgMatch) unitKg = parseFloat(kgMatch[1]);
-        else if (label.includes('half') || label.includes('500')) unitKg = 0.5;
+        if (Number(prod.weight_kg) > 0) {
+          unitKg = Number(prod.weight_kg);
+        } else if (Number(prod.weight_grams) > 0) {
+          unitKg = Number(prod.weight_grams) / 1000;
+        } else {
+          const label = `${prod.pack_size || ''} ${prod.product_name || ''} ${prod.name || ''} ${prod.unit || ''}`.toLowerCase();
+          const gMatch = label.match(/(\d+(?:\.\d+)?)\s*(?:g|gm|gram|grams)\b/);
+          const kgMatch = label.match(/(\d+(?:\.\d+)?)\s*kg\b/);
+          if (gMatch) unitKg = parseFloat(gMatch[1]) / 1000;
+          else if (kgMatch) unitKg = parseFloat(kgMatch[1]);
+          else if (label.includes('half') || label.includes('500')) unitKg = 0.5;
+          else if (label.includes('250')) unitKg = 0.25;
+        }
         kg += qty * unitKg;
       }
       return Number(kg.toFixed(2));
@@ -194,9 +212,7 @@ export function DashboardPage() {
             </span>
           </div>
 
-          <p className="text-4xl sm:text-5xl font-black tracking-tight text-slate-950 pt-1">
-            {fmtCur(overview?.total_sales_value)}
-          </p>
+          <p className="text-4xl sm:text-5xl font-black tracking-tight text-slate-950 pt-1">{totalKgSold} kg</p>
 
           <p className="text-xs text-slate-500 font-medium">
             Collected: <strong className="text-emerald-700">{fmtCur(overview?.total_customer_payments)}</strong>
