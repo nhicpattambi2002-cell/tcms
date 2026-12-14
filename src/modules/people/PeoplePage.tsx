@@ -14,6 +14,7 @@ import {
   UserCheck,
   Loader2,
   Eye,
+  Trash2,
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../context/AuthContext';
@@ -274,6 +275,24 @@ export function PeoplePage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['year_volunteers', selectedYear?.id] });
       queryClient.invalidateQueries({ queryKey: ['vol_financial', selectedYear?.id] });
+    },
+  });
+
+  const deleteVolMutation = useMutation({
+    mutationFn: async (yvId: string) => {
+      const { error } = await supabase
+        .from('year_volunteers')
+        .delete()
+        .eq('id', yvId);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['year_volunteers', selectedYear?.id] });
+      queryClient.invalidateQueries({ queryKey: ['vol_financial', selectedYear?.id] });
+      setViewVol(null);
+    },
+    onError: (e: any) => {
+      alert(e?.message || 'Cannot delete volunteer (linked sales or payments may exist).');
     },
   });
 
@@ -817,6 +836,22 @@ export function PeoplePage() {
                 <div className="p-2.5 rounded-xl bg-slate-50"><p className="text-[11px] text-slate-500">Issued</p><p className="font-bold">{fmtQty(activeVolStat?.qty_issued)}</p></div>
                 <div className="p-2.5 rounded-xl bg-slate-50"><p className="text-[11px] text-slate-500">Sold</p><p className="font-bold text-emerald-700">{fmtQty(activeVolStat?.qty_sold)}</p></div>
                 <div className="p-2.5 rounded-xl bg-slate-50"><p className="text-[11px] text-slate-500">Returned</p><p className="font-bold">{fmtQty(Number(activeVolStat?.qty_returned_good || 0) + Number(activeVolStat?.qty_returned_damaged || 0))}</p></div>
+                {viewVol && (
+                  <div className="col-span-full pt-2">
+                    <button
+                      onClick={() => {
+                        if (confirm(`Delete volunteer "${viewVol.volunteer?.full_name || 'this volunteer'}" from this year?`)) {
+                          deleteVolMutation.mutate(viewVol.id);
+                        }
+                      }}
+                      disabled={deleteVolMutation.isPending}
+                      className="w-full py-2.5 px-3 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      {deleteVolMutation.isPending ? 'Deleting...' : 'Delete Volunteer'}
+                    </button>
+                  </div>
+                )}
                 <div className="p-2.5 rounded-xl bg-amber-50"><p className="text-[11px] text-amber-800">Stock Bal</p><p className="font-bold text-amber-900">{fmtQty(activeVolStat?.remaining_stock)}</p></div>
               </div>
               <div className="grid grid-cols-2 gap-2 text-xs">
