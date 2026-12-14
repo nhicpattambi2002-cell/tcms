@@ -218,7 +218,7 @@ export function DashboardPage() {
         </div>
         <div className="w-full rounded-[24px] bg-[#fffaf0] border border-amber-200/80 px-5 pt-5 pb-4 text-center shadow-sm">
           <p className="text-[11px] uppercase tracking-wider text-amber-800 font-semibold">
-            Net Challenge Profit
+            Net Challenge Donation
           </p>
           <p className="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-0.5">
             {fmtCur(overview?.net_profit)}
