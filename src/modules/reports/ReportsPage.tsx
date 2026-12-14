@@ -304,19 +304,43 @@ export function ReportsPage() {
     return merged.filter((c) => !q || [c.customer_name, c.customer_phone, c.house_name, c.customer_place, c.pin_code].some((x) => String(x || '').toLowerCase().includes(q)));
   }, [custFin, custDetails, search]);
 
-  const extraSales = useMemo(
-    () =>
-      filteredSales
-        .map((s) => {
-          const bill = Number(s.final_bill_amount ?? s.total_bill_value ?? 0);
-          const paid = Number(s.amount_paid ?? s.total_paid ?? 0);
-          const overpaid = paid > bill ? paid - bill : 0;
-          const totalExtra = Number(s.extra_contribution || 0) + overpaid;
-          return { ...s, extra_contribution: totalExtra };
-        })
-        .filter((s) => Number(s.extra_contribution || 0) > 0),
-    [filteredSales]
-  );
+  const extraSales = useMemo(() => {
+    const paidBySale = new Map<string, number>();
+    const volBySale = new Map<string, string>();
+
+    for (const p of payments as any[]) {
+      if (p.is_void || p.status === 'voided') continue;
+      const amt = Number(p.amount_received ?? 0);
+      const sId = p.sale_id ? String(p.sale_id) : '';
+      const sCode = p.sale?.sale_code ? String(p.sale.sale_code) : '';
+      if (sId) paidBySale.set(sId, (paidBySale.get(sId) || 0) + amt);
+      if (sCode) paidBySale.set(sCode, (paidBySale.get(sCode) || 0) + amt);
+
+      const vName = p.year_volunteer?.volunteer?.full_name || '';
+      if (vName) {
+        if (sId) volBySale.set(sId, vName);
+        if (sCode) volBySale.set(sCode, vName);
+      }
+    }
+
+    return filteredSales
+      .map((s) => {
+        const bill = Number(s.final_bill_amount ?? s.total_bill_value ?? 0);
+        const sId = String(s.id ?? s.sale_id ?? '');
+        const sCode = String(s.sale_code ?? '');
+        const paidFromView = Number(s.amount_paid ?? s.total_paid ?? 0);
+        const paidFromPayments = paidBySale.get(sId) ?? paidBySale.get(sCode) ?? 0;
+        const paid = Math.max(paidFromView, paidFromPayments);
+        const overpaid = paid > bill ? paid - bill : 0;
+        const totalExtra = Number(s.extra_contribution || 0) + overpaid;
+        return {
+          ...s,
+          volunteer_name: s.volunteer_name || volBySale.get(sId) || volBySale.get(sCode) || '—',
+          extra_contribution: totalExtra,
+        };
+      })
+      .filter((s) => Number(s.extra_contribution || 0) > 0);
+  }, [filteredSales, payments]);
 
   // Drill-down helpers
   const getVolunteerSales = (yearVolId?: string, volName?: string) => {
