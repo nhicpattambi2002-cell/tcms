@@ -231,7 +231,7 @@ export function DashboardPage() {
         <div className="flex items-center justify-between px-1">
           <h2 className="text-base font-extrabold text-amber-900">Top Performers</h2>
           <button
-            onClick={() => navigate('/reports?tab=ranking')}
+            onClick={() => navigate('/reports')}
             className="px-3.5 py-1 rounded-full bg-amber-400 hover:bg-amber-500 text-slate-900 text-xs font-bold shadow-2xs cursor-pointer"
           >
             Tap to view
@@ -247,7 +247,7 @@ export function DashboardPage() {
             {topPerformers.map((v, idx) => (
               <div
                 key={v.year_volunteer_id}
-                onClick={() => navigate('/reports?tab=ranking')}
+                onClick={() => navigate('/reports')}
                 className="bg-gradient-to-r from-[#fffcf4] to-white rounded-2xl border border-amber-100/90 px-4 py-3 flex items-center justify-between shadow-2xs cursor-pointer hover:border-amber-300 transition"
               >
                 <div className="flex items-center gap-3">
@@ -265,12 +265,12 @@ export function DashboardPage() {
                   <div>
                     <p className="font-bold text-sm text-slate-900">{v.volunteer_name}</p>
                     <p className="text-[11px] uppercase tracking-wide text-slate-400 font-semibold">
-                      {v.category} {v.class_name ? `• ${v.class_name}` : ''} • {fmtQty(v.qty_sold)} kg
+                      {v.category} {v.class_name ? `• ${v.class_name}` : ''} • {fmtCur(v.total_bill_value)}
                     </p>
                   </div>
                 </div>
                 <p className="font-extrabold text-base text-amber-600">
-                  {fmtCur(v.total_bill_value)}
+                  {fmtQty(v.qty_sold)} kg
                 </p>
               </div>
             ))}
