@@ -1,3 +1,4 @@
+import { calcExactKg } from '../../utils/kg';
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -216,27 +217,33 @@ export function ReportsPage() {
     return m;
   }, [yearVols]);
 
+  const { data: rawSalesProducts = [] } = useQuery({
+    queryKey: ['rep_raw_sales_products', yearId],
+    enabled: Boolean(yearId),
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('sales')
+        .select('id, sale_code, quantity, product:products(*)')
+        .eq('challenge_year_id', yearId!);
+      if (error) return [];
+      return (data ?? []) as any[];
+    },
+  });
+
   const enrichedVols = useMemo(() => {
+    const prodById = new Map<string, any>();
+    const prodByCode = new Map<string, any>();
+    for (const rs of (rawSalesProducts ?? []) as any[]) {
+      if (rs.id && rs.product) prodById.set(String(rs.id), rs.product);
+      if (rs.sale_code && rs.product) prodByCode.set(String(rs.sale_code), rs.product);
+    }
+
     const kgByYvId = new Map<string, number>();
     const kgByName = new Map<string, number>();
 
     for (const s of (sales ?? []) as any[]) {
-      const qty = Number(s.quantity ?? s.qty ?? 0);
-      let unitKg = 1;
-      if (Number(s.weight_kg) > 0) {
-        unitKg = Number(s.weight_kg);
-      } else if (Number(s.weight_grams) > 0) {
-        unitKg = Number(s.weight_grams) / 1000;
-      } else {
-        const label = `${s.pack_size || ''} ${s.product_name || ''} ${s.unit || ''}`.toLowerCase();
-        const gMatch = label.match(/(\d+(?:\.\d+)?)\s*(?:g|gm|gram|grams)\b/);
-        const kgMatch = label.match(/(\d+(?:\.\d+)?)\s*kg\b/);
-        if (gMatch) unitKg = parseFloat(gMatch[1]) / 1000;
-        else if (kgMatch) unitKg = parseFloat(kgMatch[1]);
-        else if (label.includes('half') || label.includes('500')) unitKg = 0.5;
-        else if (label.includes('250')) unitKg = 0.25;
-      }
-      const kg = qty * unitKg;
+      const prod = prodById.get(String(s.id ?? s.sale_id ?? '')) || prodByCode.get(String(s.sale_code ?? '')) || s;
+      const kg = calcExactKg(s.quantity ?? s.qty ?? 0, prod);
       if (s.year_volunteer_id) {
         const key = String(s.year_volunteer_id);
         kgByYvId.set(key, (kgByYvId.get(key) || 0) + kg);
@@ -262,7 +269,7 @@ export function ReportsPage() {
         pending: Number(v.customer_pending ?? v.pending_amount ?? v.balance_due ?? 0),
       };
     });
-  }, [volFin, yvMap, sales]);
+  }, [volFin, yvMap, sales, rawSalesProducts]);
 
   // Derived Category & Class/Dept aggregations
   const categorySummary = useMemo(() => {

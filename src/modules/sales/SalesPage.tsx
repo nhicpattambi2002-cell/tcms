@@ -1,3 +1,4 @@
+import { calcExactKg } from '../../utils/kg';
 import { queueOfflineSale } from '../../lib/offlineQueue';
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -94,6 +95,7 @@ export function SalesPage() {
             match.product?.name ||
             match.product?.pack_size ||
             '',
+          kg_sold: calcExactKg(row.quantity ?? row.qty ?? 0, match.product || row),
           customer_name:
             row.customer_name ||
             match.customer?.full_name ||
@@ -350,7 +352,7 @@ export function SalesPage() {
     return activeSales.reduce(
       (acc, s) => ({
         bill: acc.bill + Number(s.final_bill_amount ?? s.total_bill_value ?? 0),
-        qty: acc.qty + Number(s.quantity ?? 0),
+        qty: Number((acc.qty + Number(s.kg_sold ?? s.quantity ?? 0)).toFixed(2)),
         extra: acc.extra + Number(s.extra_contribution ?? 0),
         collected: acc.collected + Number(s.amount_paid ?? s.total_paid ?? 0),
         pending: acc.pending + Number(s.balance_due ?? s.pending_amount ?? 0),

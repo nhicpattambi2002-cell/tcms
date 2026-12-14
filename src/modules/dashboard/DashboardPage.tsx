@@ -1,3 +1,4 @@
+import { calcExactKg } from '../../utils/kg';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -30,34 +31,33 @@ export function DashboardPage() {
   const { selectedYear } = useYear();
 
   const { data: totalKgSold = 0 } = useQuery({
-    queryKey: ['dash_total_kg_sold', selectedYear?.id],
+    queryKey: ['dash_total_kg_sold_v2', selectedYear?.id],
     enabled: !!selectedYear?.id,
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from('v_sales_summary')
-        .select('*')
-        .eq('challenge_year_id', selectedYear!.id)
-        .eq('status', 'active');
+      const [{ data, error }, { data: rawSales }] = await Promise.all([
+        supabase
+          .from('v_sales_summary')
+          .select('*')
+          .eq('challenge_year_id', selectedYear!.id)
+          .eq('status', 'active'),
+        supabase
+          .from('sales')
+          .select('id, sale_code, quantity, product:products(*)')
+          .eq('challenge_year_id', selectedYear!.id),
+      ]);
       if (error) throw error;
+
+      const byId = new Map<string, any>();
+      const byCode = new Map<string, any>();
+      for (const rs of (rawSales ?? []) as any[]) {
+        if (rs.id) byId.set(String(rs.id), rs);
+        if (rs.sale_code) byCode.set(String(rs.sale_code), rs);
+      }
 
       let kg = 0;
       for (const row of (data ?? []) as any[]) {
-        const qty = Number(row.quantity ?? row.qty ?? 0);
-        let unitKg = 1;
-        if (Number(row.weight_kg) > 0) {
-          unitKg = Number(row.weight_kg);
-        } else if (Number(row.weight_grams) > 0) {
-          unitKg = Number(row.weight_grams) / 1000;
-        } else {
-          const label = `${row.pack_size || ''} ${row.product_name || ''} ${row.unit || ''}`.toLowerCase();
-          const gMatch = label.match(/(\d+(?:\.\d+)?)\s*(?:g|gm|gram|grams)\b/);
-          const kgMatch = label.match(/(\d+(?:\.\d+)?)\s*kg\b/);
-          if (gMatch) unitKg = parseFloat(gMatch[1]) / 1000;
-          else if (kgMatch) unitKg = parseFloat(kgMatch[1]);
-          else if (label.includes('half') || label.includes('500')) unitKg = 0.5;
-          else if (label.includes('250')) unitKg = 0.25;
-        }
-        kg += qty * unitKg;
+        const match = byId.get(String(row.id ?? row.sale_id ?? '')) || byCode.get(String(row.sale_code ?? '')) || {};
+        kg += calcExactKg(row.quantity ?? row.qty ?? match.quantity ?? 0, match.product || row);
       }
       return Number(kg.toFixed(2));
     },
@@ -265,7 +265,7 @@ export function DashboardPage() {
                   <div>
                     <p className="font-bold text-sm text-slate-900">{v.volunteer_name}</p>
                     <p className="text-[11px] uppercase tracking-wide text-slate-400 font-semibold">
-                      {v.category} {v.class_name ? `• ${v.class_name}` : ''} • {fmtQty(v.qty_sold)} qty
+                      {v.category} {v.class_name ? `• ${v.class_name}` : ''} • {fmtQty(v.qty_sold)} kg
                     </p>
                   </div>
                 </div>
