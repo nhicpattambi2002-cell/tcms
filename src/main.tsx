@@ -1,3 +1,12 @@
+window.addEventListener('vite:preloadError', () => {
+  if (!sessionStorage.getItem('tcms_chunk_reloaded')) {
+    sessionStorage.setItem('tcms_chunk_reloaded', '1');
+    window.location.reload();
+  }
+});
+window.addEventListener('load', () => {
+  sessionStorage.removeItem('tcms_chunk_reloaded');
+});
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
