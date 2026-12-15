@@ -1,9 +1,12 @@
 export function getUnitKg(obj: any): number {
   if (!obj) return 1;
+
+  const label = `${obj.pack_size || ''} ${obj.product_name || ''} ${obj.product_label || ''} ${obj.name || ''} ${obj.unit || ''}`.toLowerCase();
+  if (label.includes('donation') || label.includes('contribution')) return 0;
+
   if (Number(obj.weight_kg) > 0) return Number(obj.weight_kg);
   if (Number(obj.weight_grams) > 0) return Number(obj.weight_grams) / 1000;
 
-  const label = `${obj.pack_size || ''} ${obj.product_name || ''} ${obj.name || ''} ${obj.unit || ''}`.toLowerCase();
   const gMatch = label.match(/(\d+(?:\.\d+)?)\s*(?:g|gm|gms|gram|grams)\b/);
   if (gMatch) return parseFloat(gMatch[1]) / 1000;
 
