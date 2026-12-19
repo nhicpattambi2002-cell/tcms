@@ -9,17 +9,20 @@ import {
   CheckCircle2,
   AlertCircle,
   Search,
+  Pencil,
   Trash2,
   User,
   X,
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
+import { EditSaleModal } from './EditSaleModal';
 import { useYear } from '../../context/YearContext';
 import { useAuth } from '../../context/AuthContext';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 export function SalesPage() {
+  const [editTarget, setEditTarget] = useState<any | null>(null);
   const qc = useQueryClient();
   const { selectedYear, isReadOnlyYear } = useYear();
   const { user } = useAuth();
@@ -813,6 +816,14 @@ export function SalesPage() {
                       </td>
                       <td className="py-2.5 px-3 text-right">
                         {s.status !== 'cancelled' && !isReadOnlyYear && (
+                          <div className="inline-flex items-center gap-1">
+                          <button
+                            onClick={() => setEditTarget(s)}
+                            title="Edit Sale"
+                            className="p-1.5 rounded-lg text-sky-600 hover:bg-sky-50 cursor-pointer"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
                           <button
                             onClick={() => {
                               if (confirm('Cancel this sale and restore stock?')) {
@@ -824,6 +835,7 @@ export function SalesPage() {
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
+                          </div>
                         )}
                       </td>
                     </tr>
@@ -833,6 +845,17 @@ export function SalesPage() {
             </div>
           )}
         </div>
+      )}
+      {editTarget && selectedYear && (
+        <EditSaleModal
+          sale={editTarget}
+          challengeYearId={selectedYear.id}
+          onClose={() => setEditTarget(null)}
+          onSaved={() => {
+            setEditTarget(null);
+            qc.invalidateQueries();
+          }}
+        />
       )}
     </div>
   );
