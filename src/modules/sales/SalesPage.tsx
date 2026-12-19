@@ -1,4 +1,3 @@
-import { calcExactKg } from '../../utils/kg';
 import { queueOfflineSale } from '../../lib/offlineQueue';
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -68,7 +67,7 @@ export function SalesPage() {
           .order('sale_date', { ascending: false }),
         supabase
           .from('sales')
-          .select('id, sale_code, year_volunteer:year_volunteers(volunteer:volunteers(full_name)), customer:customers(full_name), product:products(*)')
+          .select('id, sale_code, created_at, year_volunteer:year_volunteers(volunteer:volunteers(full_name)), customer:customers(full_name), product:products(*)')
           .eq('challenge_year_id', selectedYear!.id),
       ]);
       if (error) throw error;
@@ -98,12 +97,19 @@ export function SalesPage() {
             match.product?.name ||
             match.product?.pack_size ||
             '',
-          kg_sold: calcExactKg(row.quantity ?? row.qty ?? 0, match.product || row),
+          created_at: row.created_at || match.created_at || null,
+          kg_sold: Number(row.quantity ?? row.qty ?? 0),
           customer_name:
             row.customer_name ||
             match.customer?.full_name ||
             'Walk-in Customer',
         };
+      }).sort((a, b) => {
+        const dDiff = String(b.sale_date || '').localeCompare(String(a.sale_date || ''));
+        if (dDiff !== 0) return dDiff;
+        const tDiff = new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime();
+        if (tDiff !== 0) return tDiff;
+        return String(b.sale_code || '').localeCompare(String(a.sale_code || ''));
       });
     },
   });
@@ -798,7 +804,7 @@ export function SalesPage() {
                     <tr key={s.id} className={s.status === 'cancelled' ? 'opacity-45 line-through' : ''}>
                       <td className="py-2.5 px-3">
                         <p className="font-bold text-slate-800">{s.sale_date}</p>
-                        <p className="text-[10px] text-slate-400">{s.sale_code}</p>
+                        <p className="text-[10px] text-slate-400">{s.sale_code}{s.created_at ? " • " + new Date(s.created_at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true }) : ""}</p>
                       </td>
                       <td className="py-2.5 px-3 font-semibold text-slate-800">{s.volunteer_name}</td>
                       <td className="py-2.5 px-3 text-slate-600">{s.customer_name || 'Walk-in'}</td>
