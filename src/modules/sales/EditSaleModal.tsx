@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { X, Save, Loader2 } from 'lucide-react';
+import { X, Save, Loader2, UserPlus } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 
 interface EditSaleModalProps {
@@ -19,7 +19,14 @@ export function EditSaleModal({ sale, challengeYearId, onClose, onSaved }: EditS
 
   const [volSearch, setVolSearch] = useState('');
   const [yearVolId, setYearVolId] = useState<string>(sale.year_volunteer_id || '');
+
+  const [buyerSearch, setBuyerSearch] = useState('');
   const [customerId, setCustomerId] = useState<string>(sale.customer_id || '');
+  const [isNewBuyer, setIsNewBuyer] = useState(false);
+  const [newBuyerName, setNewBuyerName] = useState('');
+  const [newBuyerPhone, setNewBuyerPhone] = useState('');
+  const [newBuyerPlace, setNewBuyerPlace] = useState('');
+
   const [productId, setProductId] = useState<string>(sale.product_id || '');
   const [quantity, setQuantity] = useState<string>(String(sale.packet_quantity ?? sale.quantity ?? 1));
   const [saleDate, setSaleDate] = useState<string>(
@@ -80,6 +87,17 @@ export function EditSaleModal({ sale, challengeYearId, onClose, onSaved }: EditS
       );
   }, [volunteers, volSearch]);
 
+  const filteredCustomers = useMemo(() => {
+    const q = buyerSearch.trim().toLowerCase();
+    return customers.filter((c) => {
+      if (!q) return true;
+      const name = String(c.full_name || '').toLowerCase();
+      const place = String(c.place || '').toLowerCase();
+      const phone = String(c.phone || '').toLowerCase();
+      return name.includes(q) || place.includes(q) || phone.includes(q);
+    });
+  }, [customers, buyerSearch]);
+
   const selectedProduct = useMemo(
     () => products.find((p) => (p.product_id || p.id) === productId),
     [products, productId]
@@ -97,10 +115,28 @@ export function EditSaleModal({ sale, challengeYearId, onClose, onSaved }: EditS
     if (!yearVolId) return setError('Please select a C/O Volunteer');
     if (!productId) return setError('Please select a Product');
     if (!qtyNum || qtyNum <= 0) return setError('Quantity must be greater than 0');
+    if (isNewBuyer && !newBuyerName.trim()) return setError('Please enter New Buyer Name');
 
     setSaving(true);
     setError(null);
     try {
+      let finalCustomerId = customerId || sale.customer_id;
+
+      // Create new customer if "+ New Buyer" is selected
+      if (isNewBuyer) {
+        const { data: createdCust, error: custErr } = await supabase
+          .from('customers')
+          .insert({
+            full_name: newBuyerName.trim(),
+            phone: newBuyerPhone.trim() || null,
+            place: newBuyerPlace.trim() || null,
+          })
+          .select('id')
+          .single();
+        if (custErr || !createdCust) throw custErr || new Error('Failed to create new buyer');
+        finalCustomerId = createdCust.id;
+      }
+
       // 1. Cancel old sale (restores stock & voids old payment)
       const { error: cancelErr } = await supabase.rpc('cancel_sale', {
         p_sale_id: sale.id,
@@ -113,7 +149,7 @@ export function EditSaleModal({ sale, challengeYearId, onClose, onSaved }: EditS
       const { error: recErr } = await supabase.rpc('record_sale', {
         p_challenge_year_id: challengeYearId,
         p_year_volunteer_id: yearVolId,
-        p_customer_id: customerId || sale.customer_id,
+        p_customer_id: finalCustomerId,
         p_product_id: productId,
         p_quantity: qtyNum,
         p_sale_date: saleDate,
@@ -192,19 +228,67 @@ export function EditSaleModal({ sale, challengeYearId, onClose, onSaved }: EditS
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Buyer</label>
-                <select
-                  value={customerId}
-                  onChange={(e) => setCustomerId(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                >
-                  {customers.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.full_name}
-                      {c.place ? ` (${c.place})` : ''}
-                    </option>
-                  ))}
-                </select>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs font-semibold text-slate-600">Buyer</label>
+                  <button
+                    type="button"
+                    onClick={() => setIsNewBuyer((prev) => !prev)}
+                    className="text-xs font-semibold text-emerald-600 hover:text-emerald-700 flex items-center gap-1 cursor-pointer"
+                  >
+                    <UserPlus className="w-3.5 h-3.5" />
+                    {isNewBuyer ? 'Select Existing Buyer' : '+ New Buyer'}
+                  </button>
+                </div>
+
+                {isNewBuyer ? (
+                  <div className="space-y-2 p-3 rounded-xl bg-emerald-50/60 border border-emerald-200">
+                    <input
+                      type="text"
+                      placeholder="New Buyer Name *"
+                      value={newBuyerName}
+                      onChange={(e) => setNewBuyerName(e.target.value)}
+                      className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    />
+                    <div className="grid grid-cols-2 gap-2">
+                      <input
+                        type="text"
+                        placeholder="Phone (Optional)"
+                        value={newBuyerPhone}
+                        onChange={(e) => setNewBuyerPhone(e.target.value)}
+                        className="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      />
+                      <input
+                        type="text"
+                        placeholder="Place (Optional)"
+                        value={newBuyerPlace}
+                        onChange={(e) => setNewBuyerPlace(e.target.value)}
+                        className="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      />
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <input
+                      type="text"
+                      placeholder="Search existing buyer..."
+                      value={buyerSearch}
+                      onChange={(e) => setBuyerSearch(e.target.value)}
+                      className="w-full px-3 py-1.5 mb-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    />
+                    <select
+                      value={customerId}
+                      onChange={(e) => setCustomerId(e.target.value)}
+                      className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    >
+                      {filteredCustomers.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.full_name}
+                          {c.place ? ` (${c.place})` : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-3">
