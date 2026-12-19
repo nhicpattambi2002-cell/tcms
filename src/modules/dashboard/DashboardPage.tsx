@@ -1,4 +1,3 @@
-import { calcExactKg } from '../../utils/kg';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -56,8 +55,8 @@ export function DashboardPage() {
 
       let kg = 0;
       for (const row of (data ?? []) as any[]) {
-        const match = byId.get(String(row.id ?? row.sale_id ?? '')) || byCode.get(String(row.sale_code ?? '')) || {};
-        kg += calcExactKg(row.quantity ?? row.qty ?? match.quantity ?? 0, match.product || row);
+        void (byId.get(String(row.id ?? row.sale_id ?? '')) || byCode.get(String(row.sale_code ?? '')));
+        kg += Number(row.quantity ?? row.qty ?? 0);
       }
       return Number(kg.toFixed(2));
     },
