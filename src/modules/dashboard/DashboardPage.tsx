@@ -33,31 +33,13 @@ export function DashboardPage() {
     queryKey: ['dash_total_kg_sold_v2', selectedYear?.id],
     enabled: !!selectedYear?.id,
     queryFn: async () => {
-      const [{ data, error }, { data: rawSales }] = await Promise.all([
-        supabase
-          .from('v_sales_summary')
-          .select('*')
-          .eq('challenge_year_id', selectedYear!.id)
-          .eq('status', 'active'),
-        supabase
-          .from('sales')
-          .select('id, sale_code, quantity, product:products(*)')
-          .eq('challenge_year_id', selectedYear!.id),
-      ]);
+      const { data, error } = await supabase
+        .from('v_sales_summary')
+        .select('quantity')
+        .eq('challenge_year_id', selectedYear!.id)
+        .eq('status', 'active');
       if (error) throw error;
-
-      const byId = new Map<string, any>();
-      const byCode = new Map<string, any>();
-      for (const rs of (rawSales ?? []) as any[]) {
-        if (rs.id) byId.set(String(rs.id), rs);
-        if (rs.sale_code) byCode.set(String(rs.sale_code), rs);
-      }
-
-      let kg = 0;
-      for (const row of (data ?? []) as any[]) {
-        void (byId.get(String(row.id ?? row.sale_id ?? '')) || byCode.get(String(row.sale_code ?? '')));
-        kg += Number(row.quantity ?? row.qty ?? 0);
-      }
+      const kg = (data ?? []).reduce((sum, row: any) => sum + Number(row.quantity ?? 0), 0);
       return Number(kg.toFixed(2));
     },
   });
