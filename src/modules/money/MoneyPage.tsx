@@ -24,26 +24,57 @@ export function MoneyPage() {
   const [search, setSearch] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [deliveredIds, setDeliveredIds] = useState<Record<string, boolean>>(() => {
-    try {
-      const raw = localStorage.getItem('tcms_delivered_sales_v1');
-      return raw ? JSON.parse(raw) : {};
-    } catch {
-      return {};
-    }
+  const [optimisticDelivered, setOptimisticDelivered] = useState<Record<string, boolean>>({});
+
+  const { data: dbDelivered = {} } = useQuery({
+    queryKey: ['delivered_sales', selectedYear?.id],
+    enabled: Boolean(selectedYear?.id),
+    queryFn: async () => {
+      try {
+        const raw = localStorage.getItem('tcms_delivered_sales_v1');
+        if (raw) {
+          const parsed = JSON.parse(raw) as Record<string, boolean>;
+          const localIds = Object.keys(parsed).filter((k) => parsed[k]);
+          if (localIds.length > 0) {
+            const { error: syncErr } = await supabase
+              .from('sales')
+              .update({ is_delivered: true })
+              .in('id', localIds);
+            if (!syncErr) {
+              localStorage.removeItem('tcms_delivered_sales_v1');
+            }
+          }
+        }
+      } catch {
+        // ignore localStorage sync errors
+      }
+      const { data, error } = await supabase
+        .from('sales')
+        .select('id')
+        .eq('challenge_year_id', selectedYear!.id)
+        .eq('is_delivered', true);
+      if (error) throw error;
+      const map: Record<string, boolean> = {};
+      for (const row of (data ?? []) as any[]) {
+        map[String(row.id)] = true;
+      }
+      return map;
+    },
   });
 
-  const toggleDelivered = (saleId: string) => {
-    setDeliveredIds((prev) => {
-      const next = { ...prev, [saleId]: !prev[saleId] };
-      if (!next[saleId]) delete next[saleId];
-      try {
-        localStorage.setItem('tcms_delivered_sales_v1', JSON.stringify(next));
-      } catch {
-        // ignore storage errors
-      }
-      return next;
-    });
+  const deliveredIds: Record<string, boolean> = { ...dbDelivered, ...optimisticDelivered };
+
+  const toggleDelivered = async (saleId: string) => {
+    const nextVal = !deliveredIds[saleId];
+    setOptimisticDelivered((prev) => ({ ...prev, [saleId]: nextVal }));
+    const { error } = await supabase
+      .from('sales')
+      .update({ is_delivered: nextVal })
+      .eq('id', saleId);
+    if (error) {
+      setOptimisticDelivered((prev) => ({ ...prev, [saleId]: !nextVal }));
+      setErr('Delivery status update failed: ' + error.message);
+    }
   };
 
   // Quick Collect Modal state
