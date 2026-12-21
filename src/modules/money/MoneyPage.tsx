@@ -499,9 +499,35 @@ export function MoneyPage() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <h2 className="text-sm font-extrabold text-[#1e2952]">Delivery Tracking</h2>
-              <p className="text-[11px] text-slate-500">
+                            <p className="text-[11px] text-slate-500">
                 Delivered: <strong className="text-emerald-700">{activeSales.filter((s: any) => deliveredIds[String(s.id)]).length}</strong> • Pending: <strong className="text-amber-700">{activeSales.filter((s: any) => !deliveredIds[String(s.id)]).length}</strong>
               </p>
+              {(() => {
+                const is500 = (s: any) => /500|half/i.test(String(s.product_name || ''));
+                const isDonation = (s: any) => /donat/i.test(String(s.product_name || ''));
+                let del1kg = 0, pen1kg = 0, del500 = 0, pen500 = 0;
+                for (const s of activeSales as any[]) {
+                  if (isDonation(s)) continue;
+                  const qty = Number(s.quantity ?? 0);
+                  const isDel = Boolean(deliveredIds[String(s.id)]);
+                  if (is500(s)) {
+                    const pkts = Math.round(qty * 2);
+                    if (isDel) del500 += pkts; else pen500 += pkts;
+                  } else {
+                    if (isDel) del1kg += qty; else pen1kg += qty;
+                  }
+                }
+                return (
+                  <div className="flex flex-wrap gap-1.5 mt-1.5">
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                      1 KG: {del1kg} Delivered • {pen1kg} Pending
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 text-sky-800 border border-sky-200">
+                      500g: {del500} Delivered • {pen500} Pending
+                    </span>
+                  </div>
+                );
+              })()}
             </div>
             <input
               type="text"
