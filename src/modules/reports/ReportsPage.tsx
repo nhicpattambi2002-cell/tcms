@@ -1,4 +1,3 @@
-import { calcExactKg } from '../../utils/kg';
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -243,7 +242,7 @@ export function ReportsPage() {
 
     for (const s of (sales ?? []) as any[]) {
       const prod = prodById.get(String(s.id ?? s.sale_id ?? '')) || prodByCode.get(String(s.sale_code ?? '')) || s;
-      const kg = calcExactKg(s.quantity ?? s.qty ?? 0, prod);
+      const kg = /donat/i.test(String((prod as any)?.product_name || (prod as any)?.name || (s as any)?.product_name || (s as any)?.product_label || '')) ? 0 : Number(s.quantity ?? s.qty ?? 0);
       if (s.year_volunteer_id) {
         const key = String(s.year_volunteer_id);
         kgByYvId.set(key, (kgByYvId.get(key) || 0) + kg);
