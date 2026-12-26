@@ -64,18 +64,67 @@ export function MoneyPage() {
 
   const deliveredIds: Record<string, boolean> = { ...dbDelivered, ...optimisticDelivered };
 
-  const toggleDelivered = async (saleId: string) => {
-    const nextVal = !deliveredIds[saleId];
-    setOptimisticDelivered((prev) => ({ ...prev, [saleId]: nextVal }));
+  const [optimisticQty, setOptimisticQty] = useState<Record<string, number>>({});
+  const { data: dbDeliveredQty = {} } = useQuery<Record<string, number>>({
+    queryKey: ['sales_delivered_qty_v1'],
+    queryFn: async () => {
+      const { data } = await supabase.from('sales').select('id, delivered_qty');
+      const map: Record<string, number> = {};
+      for (const r of (data || []) as any[]) {
+        if (r.delivered_qty != null && Number(r.delivered_qty) > 0) {
+          map[String(r.id)] = Number(r.delivered_qty);
+        }
+      }
+      return map;
+    },
+  });
+
+  const getTotalPkts = (s: any) => {
+    const is500 = /500|half/i.test(String(s.product_name || ''));
+    const qty = Number(s.quantity ?? 0);
+    return is500 ? Math.round(qty * 2) : qty;
+  };
+
+  const getDeliveredPkts = (s: any) => {
+    const id = String(s.id);
+    const total = getTotalPkts(s);
+    if (optimisticQty[id] !== undefined) return Math.min(total, Math.max(0, optimisticQty[id]));
+    if (dbDeliveredQty[id] !== undefined && dbDeliveredQty[id] > 0) return Math.min(total, dbDeliveredQty[id]);
+    return deliveredIds[id] ? total : 0;
+  };
+
+  const handleDeliveryClick = async (s: any) => {
+    const id = String(s.id);
+    const is500 = /500|half/i.test(String(s.product_name || ''));
+    const total = getTotalPkts(s);
+    const current = getDeliveredPkts(s);
+    let nextPkts = current >= total ? 0 : total;
+
+    if (total > 1) {
+      const unit = is500 ? 'packets (500g)' : 'KG';
+      const input = window.prompt(
+        `${s.buyer_name || 'Customer'} ? Total: ${total} ${unit}\nEthra ${unit} delivery aayi? (0 to ${total})`,
+        String(current >= total ? total : total)
+      );
+      if (input === null) return;
+      const parsed = Number(input);
+      if (Number.isNaN(parsed) || parsed < 0) return;
+      nextPkts = Math.min(total, Math.round(parsed));
+    }
+
+    const isFull = nextPkts >= total && total > 0;
+    setOptimisticQty((prev) => ({ ...prev, [id]: nextPkts }));
+    setOptimisticDelivered((prev) => ({ ...prev, [id]: isFull }));
     const { error } = await supabase
       .from('sales')
-      .update({ is_delivered: nextVal })
-      .eq('id', saleId);
+      .update({ delivered_qty: nextPkts, is_delivered: isFull })
+      .eq('id', id);
     if (error) {
-      setOptimisticDelivered((prev) => ({ ...prev, [saleId]: !nextVal }));
-      setErr('Delivery status update failed: ' + error.message);
+      alert('Delivery save error: ' + error.message);
     }
   };
+
+  
 
   // Quick Collect Modal state
   const [collectTarget, setCollectTarget] = useState<any | null>(null);
@@ -509,12 +558,14 @@ export function MoneyPage() {
                 for (const s of activeSales as any[]) {
                   if (isDonation(s)) continue;
                   const qty = Number(s.quantity ?? 0);
-                  const isDel = Boolean(deliveredIds[String(s.id)]);
+                  const del = getDeliveredPkts(s);
                   if (is500(s)) {
                     const pkts = Math.round(qty * 2);
-                    if (isDel) del500 += pkts; else pen500 += pkts;
+                    del500 += del;
+                    pen500 += Math.max(0, pkts - del);
                   } else {
-                    if (isDel) del1kg += qty; else pen1kg += qty;
+                    del1kg += del;
+                    pen1kg += Math.max(0, qty - del);
                   }
                 }
                 return (
@@ -569,7 +620,7 @@ export function MoneyPage() {
                       </div>
                       <button
                         type="button"
-                        onClick={() => toggleDelivered(String(s.id))}
+                        onClick={() => handleDeliveryClick(s)}
                         className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer transition-colors ${
                           isDelivered
                             ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
