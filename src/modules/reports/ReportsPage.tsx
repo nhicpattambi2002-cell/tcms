@@ -75,6 +75,21 @@ export function ReportsPage() {
   const [rankBy, setRankBy] = useState<'total_bill_value' | 'qty_sold' | 'extra_contribution'>('total_bill_value');
   const [drill, setDrill] = useState<DrillState | null>(null);
 
+  const { data: deliveryMap = {} } = useQuery<Record<string, { is_delivered: boolean; delivered_qty: number }>>({
+    queryKey: ['reports_delivery_status_v1'],
+    queryFn: async () => {
+      const { data } = await supabase.from('sales').select('id, is_delivered, delivered_qty');
+      const map: Record<string, { is_delivered: boolean; delivered_qty: number }> = {};
+      for (const r of (data || []) as any[]) {
+        map[String(r.id)] = {
+          is_delivered: Boolean(r.is_delivered),
+          delivered_qty: Number(r.delivered_qty ?? 0),
+        };
+      }
+      return map;
+    },
+  });
+
   useEffect(() => {
     const paramTab = searchParams.get('tab') as ReportTab | null;
     if (paramTab && REPORT_TABS.some((t) => t.id === paramTab)) {
@@ -1157,6 +1172,7 @@ export function ReportsPage() {
                           <th className="py-2 px-3">Date / Code</th>
                           <th className="py-2 px-3">{drill.type === 'volunteer' ? 'Buyer' : 'C/O Seller'}</th>
                           <th className="py-2 px-3">Item</th>
+                          <th className="py-2 px-3">Delivery</th>
                           <th className="py-2 px-3 text-right">Bill</th>
                           <th className="py-2 px-3 text-right">Paid</th>
                           <th className="py-2 px-3 text-right">Pending</th>
@@ -1172,9 +1188,48 @@ export function ReportsPage() {
                             <td className="py-2.5 px-3 font-semibold text-slate-800">
                               {drill.type === 'volunteer' ? s.customer_name || 'Walk-in' : s.volunteer_name}
                             </td>
-                            <td className="py-2.5 px-3">
-                              {s.product_name} × <strong>{s.quantity}</strong>
-                            </td>
+                            {(() => {
+                              const label = String((s as any).product_label || s.product_name || 'Item');
+                              const is500 = /500|half/i.test(label);
+                              const isDon = /donat/i.test(label);
+                              const qtyKg = Number(s.quantity ?? 0);
+                              const totalPkts = isDon ? 0 : is500 ? Math.round(qtyKg * 2) : qtyKg;
+                              const dInfo = deliveryMap[String(s.id)];
+                              const delPkts = dInfo
+                                ? dInfo.delivered_qty > 0
+                                  ? Math.min(totalPkts, dInfo.delivered_qty)
+                                  : dInfo.is_delivered
+                                    ? totalPkts
+                                    : 0
+                                : 0;
+                              const penPkts = Math.max(0, totalPkts - delPkts);
+                              return (
+                                <>
+                                  <td className="py-2.5 px-3">
+                                    <p className="font-bold text-slate-800">{label}</p>
+                                    {!isDon && (
+                                      <p className="text-[10px] text-slate-500">
+                                        <strong>{totalPkts}</strong> {is500 ? 'pkts (500g)' : 'pkts (1 KG)'} ? {qtyKg} kg
+                                      </p>
+                                    )}
+                                  </td>
+                                  <td className="py-2.5 px-3 whitespace-nowrap">
+                                    {isDon ? (
+                                      <span className="text-[10px] text-slate-400">?</span>
+                                    ) : penPkts === 0 && totalPkts > 0 ? (
+                                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                        ? Delivered ({delPkts}/{totalPkts})
+                                      </span>
+                                    ) : (
+                                      <div className="flex flex-col gap-0.5 text-[10px] font-bold">
+                                        <span className="text-emerald-700">Del: {delPkts}</span>
+                                        <span className="text-amber-700">Bal: {penPkts}</span>
+                                      </div>
+                                    )}
+                                  </td>
+                                </>
+                              );
+                            })()}
                             <td className="py-2.5 px-3 text-right font-bold">
                               {fmtCur(s.final_bill_amount ?? s.total_bill_value ?? 0)}
                             </td>
