@@ -1209,16 +1209,16 @@ export function ReportsPage() {
                                     <p className="font-bold text-slate-800">{label}</p>
                                     {!isDon && (
                                       <p className="text-[10px] text-slate-500">
-                                        <strong>{totalPkts}</strong> {is500 ? 'pkts (500g)' : 'pkts (1 KG)'} ? {qtyKg} kg
+                                        <strong>{totalPkts}</strong> {is500 ? 'pkts (500g)' : 'pkts (1 KG)'} {'\u2022'} {qtyKg} kg
                                       </p>
                                     )}
                                   </td>
                                   <td className="py-2.5 px-3 whitespace-nowrap">
                                     {isDon ? (
-                                      <span className="text-[10px] text-slate-400">?</span>
+                                      <span className="text-[10px] text-slate-400">-</span>
                                     ) : penPkts === 0 && totalPkts > 0 ? (
                                       <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                        ? Delivered ({delPkts}/{totalPkts})
+                                        {'\u2713'} Delivered ({delPkts}/{totalPkts})
                                       </span>
                                     ) : (
                                       <div className="flex flex-col gap-0.5 text-[10px] font-bold">
