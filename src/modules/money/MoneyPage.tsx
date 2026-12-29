@@ -13,10 +13,12 @@ import {
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useYear } from '../../context/YearContext';
+import { useCustomerPlaceMap } from '../../utils/buyerPlace';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 export function MoneyPage() {
+  const { getPlace, formatBuyer } = useCustomerPlaceMap();
   const qc = useQueryClient();
   const { selectedYear, isReadOnlyYear } = useYear();
 
@@ -103,7 +105,7 @@ export function MoneyPage() {
     if (total > 1) {
       const unit = is500 ? 'packets (500g)' : 'KG';
       const input = window.prompt(
-        `${s.buyer_name || 'Customer'} ? Total: ${total} ${unit}\nEthra ${unit} delivery aayi? (0 to ${total})`,
+        `${s.buyer_name || formatBuyer(s, 'Customer')} - Total: ${total} ${unit}\nEthra ${unit} delivery aayi? (0 to ${total})`,
         String(current >= total ? total : total)
       );
       if (input === null) return;
@@ -317,7 +319,7 @@ export function MoneyPage() {
       .filter((s) => Number(s.balance_due ?? s.pending_amount ?? 0) > 0)
       .filter((s) => {
         if (!q) return true;
-        return [s.volunteer_name, s.customer_name, s.sale_code, s.product_name]
+        return [s.volunteer_name, s.customer_name, getPlace(s), s.sale_code, s.product_name]
           .filter(Boolean)
           .some((v) => String(v).toLowerCase().includes(q));
       });
@@ -454,7 +456,10 @@ export function MoneyPage() {
                             <p className="text-[10px] text-slate-400">{s.sale_code}</p>
                           </td>
                           <td className="py-2.5 px-3 font-bold text-slate-900">{s.volunteer_name}</td>
-                          <td className="py-2.5 px-3 text-slate-600">{s.customer_name || 'Walk-in'}</td>
+                          <td className="py-2.5 px-3 text-slate-600">
+                            <p className="font-medium text-slate-700">{s.customer_name || 'Walk-in'}</p>
+                            {getPlace(s) && <p className="text-[10px] text-slate-400">{getPlace(s)}</p>}
+                          </td>
                           <td className="py-2.5 px-3">
                             {s.product_name || s.product_label} × <strong>{s.packet_quantity ?? s.quantity}</strong> <span className="text-slate-400 text-[11px]">({s.quantity} kg)</span>
                           </td>
@@ -598,7 +603,7 @@ export function MoneyPage() {
                   const q = search.trim().toLowerCase();
                   if (!q) return true;
                   return (
-                    String(s.customer_name || '').toLowerCase().includes(q) ||
+                    String(s.customer_name || '').toLowerCase().includes(q) || getPlace(s).toLowerCase().includes(q) ||
                     String(s.volunteer_name || '').toLowerCase().includes(q) ||
                     String(s.product_name || '').toLowerCase().includes(q)
                   );
@@ -612,7 +617,7 @@ export function MoneyPage() {
                     >
                       <div className="min-w-0">
                         <p className="font-bold text-xs sm:text-sm text-slate-900 truncate">
-                          {s.customer_name || 'Walk-in Customer'}
+                          {s.customer_name || 'Walk-in Customer'}{getPlace(s) && <span className="ml-1.5 text-[11px] font-normal text-slate-500">({getPlace(s)})</span>}
                         </p>
                         <p className="text-[11px] text-slate-500 truncate">
                           {s.product_name || s.product_label || 'Product'} × {s.packet_quantity ?? s.quantity} ({s.quantity} kg) • C/O {s.volunteer_name || '—'} • {s.sale_date}
@@ -775,7 +780,7 @@ export function MoneyPage() {
                 C/O: {collectTarget.volunteer_name}
               </p>
               <p className="text-slate-600">
-                Buyer: {collectTarget.customer_name || 'Walk-in'} • {collectTarget.product_name || collectTarget.product_label} × {collectTarget.packet_quantity ?? collectTarget.quantity} ({collectTarget.quantity} kg)
+                Buyer: {formatBuyer(collectTarget)} • {collectTarget.product_name || collectTarget.product_label} × {collectTarget.packet_quantity ?? collectTarget.quantity} ({collectTarget.quantity} kg)
               </p>
               <p className="font-bold text-amber-700">
                 Pending Balance: {fmtCur(collectTarget.balance_due ?? collectTarget.pending_amount ?? 0)}

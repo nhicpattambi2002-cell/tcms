@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useYear } from '../../context/YearContext';
+import { useCustomerPlaceMap } from '../../utils/buyerPlace';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -59,6 +60,7 @@ type DrillState =
   | { type: 'customer'; customerId?: string; name: string };
 
 export function ReportsPage() {
+  const { getPlace, formatBuyer } = useCustomerPlaceMap();
   const [searchParams, setSearchParams] = useSearchParams();
   const { selectedYear } = useYear();
   const yearId = selectedYear?.id;
@@ -324,7 +326,7 @@ export function ReportsPage() {
       if (dateTo && s.sale_date > dateTo) return false;
       if (catFilter !== 'all' && String(s.volunteer_category || s.category || '').toLowerCase() !== catFilter) return false;
       if (!q) return true;
-      return [s.sale_code, s.volunteer_name, s.customer_name, s.product_name]
+      return [s.sale_code, s.volunteer_name, s.customer_name, getPlace(s), s.product_name]
         .filter(Boolean)
         .some((x) => String(x).toLowerCase().includes(q));
     });
@@ -424,7 +426,7 @@ export function ReportsPage() {
           s.sale_date,
           s.sale_code,
           s.volunteer_name,
-          s.customer_name || 'Walk-in',
+          formatBuyer(s),
           s.product_name,
           s.quantity,
           s.final_bill_amount ?? s.total_bill_value ?? 0,
@@ -446,7 +448,7 @@ export function ReportsPage() {
         title: 'Buyers Full Report',
         headers: ['Buyer Name', 'Phone', 'House Name', 'Place', 'PIN Code', 'Total Bill', 'Paid', 'Pending'],
         rows: filteredCusts.map((c) => [
-          c.customer_name,
+          formatBuyer(c),
           c.customer_phone || '',
           c.house_name || '',
           c.customer_place || '',
@@ -698,7 +700,7 @@ export function ReportsPage() {
         idx: idx + 1,
         date: s.sale_date || '',
         code: s.sale_code || '',
-        party: drill.type === 'volunteer' ? (s.customer_name || 'Walk-in') : (s.volunteer_name || ''),
+        party: drill.type === 'volunteer' ? formatBuyer(s) : (s.volunteer_name || ''),
         itemPdf,
         itemExcel,
         delText,
@@ -1129,7 +1131,7 @@ export function ReportsPage() {
                       }
                       className="text-slate-700 hover:text-sky-700 hover:underline cursor-pointer"
                     >
-                      {s.customer_name || 'Walk-in'}
+                      <span className="block">{s.customer_name || 'Walk-in'}</span>{getPlace(s) && <span className="block text-[10px] font-normal text-slate-400">{getPlace(s)}</span>}
                     </button>
                   </td>
                   <td className="py-2.5 px-3 text-right font-bold">{s.quantity}</td>
@@ -1244,7 +1246,7 @@ export function ReportsPage() {
                   className="hover:bg-sky-50 cursor-pointer"
                 >
                   <td className="py-2.5 px-3 font-bold text-sky-800 flex items-center gap-1">
-                    {c.customer_name} <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+                    <span>{c.customer_name}{getPlace(c) && <span className="ml-1.5 text-[11px] font-normal text-slate-400">({getPlace(c)})</span>}</span> <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
                   </td>
                   <td className="py-2.5 px-3 font-semibold text-slate-700">{c.customer_phone || '—'}</td><td className="py-2.5 px-3 text-slate-500">{[c.house_name, c.customer_place, c.pin_code].filter(Boolean).join(', ') || '—'}</td>
                   <td className="py-2.5 px-3 text-right font-extrabold">{fmtCur(c.total_bill_value)}</td>
@@ -1338,7 +1340,7 @@ export function ReportsPage() {
                       {s.volunteer_name}
                     </button>
                   </td>
-                  <td className="py-2.5 px-3">{s.customer_name || 'Walk-in'}</td>
+                  <td className="py-2.5 px-3"><span className="block">{s.customer_name || 'Walk-in'}</span>{getPlace(s) && <span className="block text-[10px] text-slate-400">{getPlace(s)}</span>}</td>
                   <td className="py-2.5 px-3 text-right font-bold">{fmtCur(s.final_bill_amount ?? s.total_bill_value ?? 0)}</td>
                   <td className="py-2.5 px-3 text-right font-extrabold text-purple-700">+{fmtCur(s.extra_contribution)}</td>
                 </tr>
@@ -1412,7 +1414,7 @@ export function ReportsPage() {
                     {drill.type === 'category' && `${drill.category} — Volunteers`}
                     {drill.type === 'class_dept' && `${drill.label} — Volunteers`}
                     {drill.type === 'volunteer' && `C/O: ${drill.name}`}
-                    {drill.type === 'customer' && `Buyer: ${drill.name}`}
+                    {drill.type === 'customer' && `Buyer: ${formatBuyer(drill)}`}
                   </h3>
                   {drill.type === 'volunteer' && drill.subtitle && (
                     <p className="text-[11px] text-slate-500">{drill.subtitle}</p>
@@ -1523,7 +1525,7 @@ export function ReportsPage() {
                               <p className="text-[10px] text-slate-400">{s.sale_code}</p>
                             </td>
                             <td className="py-2.5 px-3 font-semibold text-slate-800">
-                              {drill.type === 'volunteer' ? s.customer_name || 'Walk-in' : s.volunteer_name}
+                              {drill.type === 'volunteer' ? (<><span className="block">{s.customer_name || 'Walk-in'}</span>{getPlace(s) && <span className="block text-[10px] font-normal text-slate-400">{getPlace(s)}</span>}</>) : s.volunteer_name}
                             </td>
                             {(() => {
                               const label = String((s as any).product_label || s.product_name || 'Item');

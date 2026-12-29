@@ -17,10 +17,12 @@ import { supabase } from '../../lib/supabase';
 import { EditSaleModal } from './EditSaleModal';
 import { useYear } from '../../context/YearContext';
 import { useAuth } from '../../context/AuthContext';
+import { useCustomerPlaceMap } from '../../utils/buyerPlace';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 export function SalesPage() {
+  const { getPlace } = useCustomerPlaceMap();
   const [editTarget, setEditTarget] = useState<any | null>(null);
   const qc = useQueryClient();
   const { selectedYear, isReadOnlyYear } = useYear();
@@ -374,7 +376,7 @@ export function SalesPage() {
     const q = listSearch.trim().toLowerCase();
     if (!q) return sales;
     return sales.filter((s) =>
-      [s.sale_code, s.volunteer_name, s.customer_name, s.product_name]
+      [s.sale_code, s.volunteer_name, s.customer_name, getPlace(s), s.product_name]
         .filter(Boolean)
         .some((v) => String(v).toLowerCase().includes(q))
     );
@@ -807,7 +809,10 @@ export function SalesPage() {
                         <p className="text-[10px] text-slate-400">{s.sale_code}{s.created_at ? " • " + new Date(s.created_at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true }) : ""}</p>
                       </td>
                       <td className="py-2.5 px-3 font-semibold text-slate-800">{s.volunteer_name}</td>
-                      <td className="py-2.5 px-3 text-slate-600">{s.customer_name || 'Walk-in'}</td>
+                      <td className="py-2.5 px-3 text-slate-600">
+                        <p className="font-medium text-slate-700">{s.customer_name || 'Walk-in'}</p>
+                        {getPlace(s) && <p className="text-[10px] text-slate-400">{getPlace(s)}</p>}
+                      </td>
                       <td className="py-2.5 px-3">
                         {(() => {
                           const label = String((s as any).product_label || s.product_name || 'Item');
