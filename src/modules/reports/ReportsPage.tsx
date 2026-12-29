@@ -492,7 +492,19 @@ export function ReportsPage() {
 
   const getDrillExportRows = () => {
     if (!drill || (drill.type !== 'volunteer' && drill.type !== 'customer')) return null;
-    const list = drill.type === 'volunteer' ? getVolunteerSales(drill.volunteerId, drill.name) : getCustomerSales(drill.customerId, drill.name);
+    const targetName = String(drill.name || '').trim().toLowerCase();
+    let list =
+      drill.type === 'volunteer'
+        ? getVolunteerSales((drill as any).volunteerId ?? (drill as any).id, drill.name)
+        : getCustomerSales((drill as any).customerId ?? (drill as any).id, drill.name);
+    if (!list || !list.length) {
+      const pool = (filteredSales && filteredSales.length ? filteredSales : sales) || [];
+      list = pool.filter((s: any) =>
+        drill.type === 'volunteer'
+          ? String(s.volunteer_name || '').trim().toLowerCase() === targetName
+          : String(s.customer_name || 'Walk-in').trim().toLowerCase() === targetName
+      );
+    }
     if (!list || !list.length) {
       alert('No rows found to export.');
       return null;
