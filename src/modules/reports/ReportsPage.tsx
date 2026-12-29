@@ -489,9 +489,12 @@ export function ReportsPage() {
         return;
       }
 
-      const [custRes, delRes] = await Promise.all([
+      const [custRes, salesRes, yvRes, volRes, peopleRes] = await Promise.all([
         supabase.from('customers').select('*'),
-        supabase.from('sales').select('id, is_delivered, delivered_qty'),
+        supabase.from('sales').select('*'),
+        supabase.from('year_volunteers').select('*'),
+        supabase.from('volunteers').select('*'),
+        supabase.from('people').select('*'),
       ]);
 
       const custById: Record<string, any> = {};
@@ -501,8 +504,24 @@ export function ReportsPage() {
         if (c.full_name) custByName[String(c.full_name).trim().toLowerCase()] = c;
       }
 
+      const volById: Record<string, string> = {};
+      for (const v of [...((volRes.data || []) as any[]), ...((peopleRes.data || []) as any[])]) {
+        const vName = String(v.full_name || v.name || '').trim();
+        if (v.id != null && vName) volById[String(v.id)] = vName;
+      }
+
+      const yvById: Record<string, string> = {};
+      for (const yv of (yvRes.data || []) as any[]) {
+        const directName = String(yv.full_name || yv.name || yv.volunteer_name || '').trim();
+        const linkedName = volById[String(yv.volunteer_id ?? yv.person_id ?? '')] || '';
+        const finalName = directName || linkedName;
+        if (yv.id != null && finalName) yvById[String(yv.id)] = finalName;
+      }
+
+      const rawSalesById: Record<string, any> = {};
       const liveDelivery: Record<string, { is_delivered: boolean; delivered_qty: number }> = { ...deliveryMap };
-      for (const r of (delRes.data || []) as any[]) {
+      for (const r of (salesRes.data || []) as any[]) {
+        rawSalesById[String(r.id)] = r;
         liveDelivery[String(r.id)] = {
           is_delivered: Boolean(r.is_delivered),
           delivered_qty: Number(r.delivered_qty ?? 0),
@@ -514,8 +533,10 @@ export function ReportsPage() {
       let sumBal = 0;
 
       const rows = activeSales.map((s: any) => {
+        const raw = rawSalesById[String(s.id)] || {};
+        const custId = s.customer_id ?? raw.customer_id;
         const cust =
-          (s.customer_id != null && custById[String(s.customer_id)]) ||
+          (custId != null && custById[String(custId)]) ||
           custByName[String(s.customer_name || '').trim().toLowerCase()] ||
           null;
 
@@ -553,7 +574,20 @@ export function ReportsPage() {
               : `Pending (0/${totalPkts})`;
 
         const paid = Number(s.amount_paid ?? s.total_paid ?? 0);
-        const co = String(s.volunteer_name || '');
+
+        const yvId = s.year_volunteer_id ?? raw.year_volunteer_id;
+        const vId = s.volunteer_id ?? raw.volunteer_id;
+        const co = String(
+          s.volunteer_name ||
+          raw.volunteer_name ||
+          s.year_volunteers?.volunteers?.full_name ||
+          s.year_volunteers?.full_name ||
+          s.volunteers?.full_name ||
+          (yvId != null ? yvById[String(yvId)] : '') ||
+          (vId != null ? volById[String(vId)] : '') ||
+          (yvId != null ? volById[String(yvId)] : '') ||
+          ''
+        ).trim();
 
         sumPaid += paid;
         sumDel += delPkts;
@@ -577,7 +611,7 @@ export function ReportsPage() {
         { wch: 26 },
         { wch: 18 },
         { wch: 12 },
-        { wch: 22 },
+        { wch: 24 },
         { wch: 24 },
       ];
       const wb = XLSX.utils.book_new();
