@@ -481,6 +481,116 @@ export function ReportsPage() {
     XLSX.writeFile(wb, `${title.replace(/\s+/g, '_')}.xlsx`);
   };
 
+  const exportMasterExcel = async () => {
+    try {
+      const activeSales = (sales || []).filter((s: any) => s.status !== 'cancelled');
+      if (!activeSales.length) {
+        alert('No sales data found to export.');
+        return;
+      }
+
+      const [custRes, delRes] = await Promise.all([
+        supabase.from('customers').select('*'),
+        supabase.from('sales').select('id, is_delivered, delivered_qty'),
+      ]);
+
+      const custById: Record<string, any> = {};
+      const custByName: Record<string, any> = {};
+      for (const c of (custRes.data || []) as any[]) {
+        if (c.id != null) custById[String(c.id)] = c;
+        if (c.full_name) custByName[String(c.full_name).trim().toLowerCase()] = c;
+      }
+
+      const liveDelivery: Record<string, { is_delivered: boolean; delivered_qty: number }> = { ...deliveryMap };
+      for (const r of (delRes.data || []) as any[]) {
+        liveDelivery[String(r.id)] = {
+          is_delivered: Boolean(r.is_delivered),
+          delivered_qty: Number(r.delivered_qty ?? 0),
+        };
+      }
+
+      let sumPaid = 0;
+      let sumDel = 0;
+      let sumBal = 0;
+
+      const rows = activeSales.map((s: any) => {
+        const cust =
+          (s.customer_id != null && custById[String(s.customer_id)]) ||
+          custByName[String(s.customer_name || '').trim().toLowerCase()] ||
+          null;
+
+        const name = String(s.customer_name || cust?.full_name || 'Walk-in');
+        const place = String(cust?.place || s.customer_place || s.place || '');
+        const phone = String(cust?.phone || cust?.phone_number || cust?.mobile || s.customer_phone || '');
+        const address = String(cust?.address || cust?.full_address || s.customer_address || '');
+
+        const label = String(s.product_label || s.product_name || 'Item');
+        const is500 = /500|half/i.test(label);
+        const isDon = /donat/i.test(label);
+        const qtyKg = Number(s.quantity ?? 0);
+        const totalPkts = isDon ? 0 : is500 ? Math.round(qtyKg * 2) : qtyKg;
+
+        const dInfo = liveDelivery[String(s.id)];
+        const delPkts = dInfo
+          ? dInfo.delivered_qty > 0
+            ? Math.min(totalPkts, dInfo.delivered_qty)
+            : dInfo.is_delivered
+              ? totalPkts
+              : 0
+          : 0;
+        const penPkts = Math.max(0, totalPkts - delPkts);
+
+        const packsText = isDon
+          ? label
+          : `${totalPkts} pkts (${is500 ? '500g' : '1 KG'})`;
+
+        const statusText = isDon
+          ? '-'
+          : penPkts === 0 && totalPkts > 0
+            ? `Delivered (${delPkts}/${totalPkts})`
+            : delPkts > 0
+              ? `Partial (Del: ${delPkts}, Bal: ${penPkts})`
+              : `Pending (0/${totalPkts})`;
+
+        const paid = Number(s.amount_paid ?? s.total_paid ?? 0);
+        const co = String(s.volunteer_name || '');
+
+        sumPaid += paid;
+        sumDel += delPkts;
+        sumBal += penPkts;
+
+        return [name, place, phone, address, packsText, paid, co, statusText];
+      });
+
+      const headers = ['Name', 'Place', 'Phone Number', 'Address', 'Packs', 'Rs', 'C/O', 'Delivery Status'];
+      const sheetData = [
+        headers,
+        ...rows,
+        ['TOTAL', `${rows.length} orders`, '', '', '', sumPaid, '', `Del: ${sumDel} | Bal: ${sumBal}`],
+      ];
+
+      const ws = XLSX.utils.aoa_to_sheet(sheetData);
+      ws['!cols'] = [
+        { wch: 24 },
+        { wch: 16 },
+        { wch: 15 },
+        { wch: 26 },
+        { wch: 18 },
+        { wch: 12 },
+        { wch: 22 },
+        { wch: 24 },
+      ];
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Master List');
+
+      const rawName = String(instSettings?.institution_name || 'TCMS').replace(/[^a-zA-Z0-9_-]+/g, '_');
+      const dateTag = new Date().toISOString().slice(0, 10);
+      XLSX.writeFile(wb, `${rawName}_Master_List_${dateTag}.xlsx`);
+    } catch (err: any) {
+      alert('Master Excel Error: ' + (err?.message || String(err)));
+    }
+  };
+
   const exportPDF = () => {
     const { title, headers, rows } = getExportData();
     const doc = new jsPDF();
@@ -699,6 +809,9 @@ export function ReportsPage() {
           </button>
           <button onClick={() => window.print()} className="px-3 py-1.5 rounded-full bg-slate-900 text-white text-xs font-bold flex items-center gap-1 cursor-pointer">
             <Printer className="w-3.5 h-3.5" /> Print
+          </button>
+          <button onClick={exportMasterExcel} className="px-3 py-1.5 rounded-full bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold flex items-center gap-1 cursor-pointer">
+            <Download className="w-3.5 h-3.5" /> Master Excel
           </button>
         </div>
 
