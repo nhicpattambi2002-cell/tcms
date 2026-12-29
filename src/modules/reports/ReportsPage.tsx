@@ -490,24 +490,13 @@ export function ReportsPage() {
     doc.save(`${title.replace(/\s+/g, '_')}.pdf`);
   };
 
-  const exportDrillPdf = () => {
-    if (!drill || (drill.type !== 'volunteer' && drill.type !== 'customer')) return;
-    const list =
-      drill.type === 'volunteer'
-        ? getVolunteerSales(drill.volunteerId, drill.name)
-        : getCustomerSales(drill.customerId, drill.name);
-    if (!list.length) return;
-
-    const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-    const title = drill.type === 'volunteer' ? `C/O: ${drill.name}` : `Buyer: ${drill.name}`;
-    const sub = drill.type === 'volunteer' && drill.subtitle ? drill.subtitle : '';
-
-    doc.setFontSize(13);
-    doc.text(`${instSettings?.institution_name || 'TCMS'} - ${title}`, 8, 13);
-    doc.setFontSize(8.5);
-    doc.setTextColor(100);
-    doc.text(`${sub ? sub + '  |  ' : ''}Orders: ${list.length}  |  Generated: ${new Date().toLocaleDateString('en-IN')}`, 8, 19);
-    doc.setTextColor(0);
+  const getDrillExportRows = () => {
+    if (!drill || (drill.type !== 'volunteer' && drill.type !== 'customer')) return null;
+    const list = drill.type === 'volunteer' ? getVolunteerSales(drill.volunteerId, drill.name) : getCustomerSales(drill.customerId, drill.name);
+    if (!list || !list.length) {
+      alert('No rows found to export.');
+      return null;
+    }
 
     let sumBill = 0, sumPaid = 0, sumPen = 0, sumDel = 0, sumBal = 0;
 
@@ -537,65 +526,124 @@ export function ReportsPage() {
       sumDel += delPkts;
       sumBal += penPkts;
 
-      const itemText = isDon
+      const itemPdf = isDon
         ? label
         : `${label}\n${totalPkts} ${is500 ? 'pkts (500g)' : 'pkts (1 KG)'} - ${qtyKg} kg`;
+      const itemExcel = isDon
+        ? label
+        : `${label} (${totalPkts} ${is500 ? 'pkts 500g' : 'pkts 1 KG'} / ${qtyKg} kg)`;
       const delText = isDon
         ? '-'
         : penPkts === 0 && totalPkts > 0
           ? `Delivered (${delPkts}/${totalPkts})`
           : `Del: ${delPkts} | Bal: ${penPkts}`;
 
-      return [
-        String(idx + 1),
-        `${s.sale_date || ''}\n${s.sale_code || ''}`,
-        drill.type === 'volunteer' ? (s.customer_name || 'Walk-in') : (s.volunteer_name || ''),
-        itemText,
+      return {
+        idx: idx + 1,
+        date: s.sale_date || '',
+        code: s.sale_code || '',
+        party: drill.type === 'volunteer' ? (s.customer_name || 'Walk-in') : (s.volunteer_name || ''),
+        itemPdf,
+        itemExcel,
         delText,
-        `Rs.${bill.toLocaleString('en-IN')}`,
-        `Rs.${paid.toLocaleString('en-IN')}`,
-        `Rs.${pending.toLocaleString('en-IN')}`,
-      ];
+        bill,
+        paid,
+        pending,
+      };
     });
 
-    autoTable(doc, {
-      startY: 23,
-      margin: { left: 8, right: 8, top: 12, bottom: 12 },
-      tableWidth: 'auto',
-      head: [[
-        '#',
-        'Date / Code',
-        drill.type === 'volunteer' ? 'Buyer' : 'C/O Seller',
-        'Item',
-        'Delivery',
-        'Bill',
-        'Paid',
-        'Pending',
-      ]],
-      body: rows,
-      foot: [[
-        '',
-        'TOTAL',
-        `${list.length} orders`,
-        '',
-        `Del: ${sumDel} | Bal: ${sumBal}`,
-        `Rs.${sumBill.toLocaleString('en-IN')}`,
-        `Rs.${sumPaid.toLocaleString('en-IN')}`,
-        `Rs.${sumPen.toLocaleString('en-IN')}`,
-      ]],
-      styles: { fontSize: 7.5, cellPadding: 2, overflow: 'linebreak', valign: 'middle' },
-      headStyles: { fillColor: [30, 41, 82], textColor: 255, fontStyle: 'bold' },
-      footStyles: { fillColor: [241, 245, 249], textColor: [15, 23, 42], fontStyle: 'bold' },
-      columnStyles: {
-        0: { cellWidth: 8, halign: 'center' },
-        5: { halign: 'right' },
-        6: { halign: 'right' },
-        7: { halign: 'right' },
-      },
-    });
-
+    const title = drill.type === 'volunteer' ? `C/O: ${drill.name}` : `Buyer: ${drill.name}`;
+    const sub = drill.type === 'volunteer' && drill.subtitle ? drill.subtitle : '';
     const safeName = String(drill.name || 'report').replace(/[^a-zA-Z0-9_-]+/g, '_');
-    doc.save(`${drill.type === 'volunteer' ? 'CO_' : 'Buyer_'}${safeName}.pdf`);
+    const filePrefix = drill.type === 'volunteer' ? 'CO_' : 'Buyer_';
+
+    return { list, rows, title, sub, safeName, filePrefix, sumBill, sumPaid, sumPen, sumDel, sumBal };
+  };
+
+  const exportDrillPdf = () => {
+    try {
+      const data = getDrillExportRows();
+      if (!data) return;
+      const { list, rows, title, sub, safeName, filePrefix, sumBill, sumPaid, sumPen, sumDel, sumBal } = data;
+
+      const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+      doc.setFontSize(13);
+      doc.text(`${instSettings?.institution_name || 'TCMS'} - ${title}`, 8, 13);
+      doc.setFontSize(8.5);
+      doc.setTextColor(100);
+      doc.text(`${sub ? sub + '  |  ' : ''}Orders: ${list.length}  |  Generated: ${new Date().toLocaleDateString('en-IN')}`, 8, 19);
+      doc.setTextColor(0);
+
+      autoTable(doc, {
+        startY: 23,
+        margin: { left: 8, right: 8, top: 12, bottom: 12 },
+        tableWidth: 'auto',
+        head: [[
+          '#',
+          'Date / Code',
+          drill?.type === 'volunteer' ? 'Buyer' : 'C/O Seller',
+          'Item',
+          'Delivery',
+          'Bill',
+          'Paid',
+          'Pending',
+        ]],
+        body: rows.map((r) => [
+          String(r.idx),
+          `${r.date}\n${r.code}`,
+          r.party,
+          r.itemPdf,
+          r.delText,
+          `Rs.${r.bill.toLocaleString('en-IN')}`,
+          `Rs.${r.paid.toLocaleString('en-IN')}`,
+          `Rs.${r.pending.toLocaleString('en-IN')}`,
+        ]),
+        foot: [[
+          '',
+          'TOTAL',
+          `${list.length} orders`,
+          '',
+          `Del: ${sumDel} | Bal: ${sumBal}`,
+          `Rs.${sumBill.toLocaleString('en-IN')}`,
+          `Rs.${sumPaid.toLocaleString('en-IN')}`,
+          `Rs.${sumPen.toLocaleString('en-IN')}`,
+        ]],
+        styles: { fontSize: 7.5, cellPadding: 2, overflow: 'linebreak', valign: 'middle' },
+        headStyles: { fillColor: [30, 41, 82], textColor: 255, fontStyle: 'bold' },
+        footStyles: { fillColor: [241, 245, 249], textColor: [15, 23, 42], fontStyle: 'bold' },
+        columnStyles: {
+          0: { cellWidth: 8, halign: 'center' },
+          5: { halign: 'right' },
+          6: { halign: 'right' },
+          7: { halign: 'right' },
+        },
+      });
+
+      doc.save(`${filePrefix}${safeName}.pdf`);
+    } catch (err: any) {
+      alert('PDF Error: ' + (err?.message || String(err)));
+    }
+  };
+
+  const exportDrillExcel = () => {
+    try {
+      const data = getDrillExportRows();
+      if (!data) return;
+      const { list, rows, title, safeName, filePrefix, sumBill, sumPaid, sumPen, sumDel, sumBal } = data;
+
+      const sheetData = [
+        [title],
+        ['#', 'Date', 'Code', drill?.type === 'volunteer' ? 'Buyer' : 'C/O Seller', 'Item', 'Delivery', 'Bill', 'Paid', 'Pending'],
+        ...rows.map((r) => [r.idx, r.date, r.code, r.party, r.itemExcel, r.delText, r.bill, r.paid, r.pending]),
+        ['', 'TOTAL', `${list.length} orders`, '', '', `Del: ${sumDel} | Bal: ${sumBal}`, sumBill, sumPaid, sumPen],
+      ];
+      const ws = XLSX.utils.aoa_to_sheet(sheetData);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Report');
+      XLSX.writeFile(wb, `${filePrefix}${safeName}.xlsx`);
+    } catch (err: any) {
+      alert('Excel Error: ' + (err?.message || String(err)));
+    }
   };
 
   const renderCrown = (idx: number) => {
@@ -1214,6 +1262,15 @@ export function ReportsPage() {
               </div>
               <div className="flex items-center gap-2">
                 {(drill.type === 'volunteer' || drill.type === 'customer') && (
+                  <>
+                    <button
+                    onClick={exportDrillExcel}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition cursor-pointer"
+                    title="Download Excel"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    Excel
+                  </button>
                   <button
                     onClick={exportDrillPdf}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition cursor-pointer"
@@ -1222,6 +1279,7 @@ export function ReportsPage() {
                     <FileText className="w-3.5 h-3.5" />
                     PDF
                   </button>
+                  </>
                 )}
                 <button onClick={() => setDrill(null)} className="p-1.5 rounded-full hover:bg-slate-200/70 cursor-pointer">
                 <X className="w-5 h-5 text-slate-500" />
