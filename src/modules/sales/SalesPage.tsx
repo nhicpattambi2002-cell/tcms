@@ -809,7 +809,23 @@ export function SalesPage() {
                       <td className="py-2.5 px-3 font-semibold text-slate-800">{s.volunteer_name}</td>
                       <td className="py-2.5 px-3 text-slate-600">{s.customer_name || 'Walk-in'}</td>
                       <td className="py-2.5 px-3">
-                        {s.product_name} × <strong>{s.quantity}</strong>
+                        {(() => {
+                          const label = String((s as any).product_label || s.product_name || 'Item');
+                          const is500 = /500|half/i.test(label);
+                          const isDon = /donat/i.test(label);
+                          const qtyKg = Number(s.quantity ?? 0);
+                          const totalPkts = isDon ? 0 : is500 ? Math.round(qtyKg * 2) : qtyKg;
+                          return (
+                            <>
+                              <p className="font-bold text-slate-800">{label}</p>
+                              {!isDon && (
+                                <p className="text-[10px] text-slate-500">
+                                  <strong>{totalPkts}</strong> {is500 ? 'pkts (500g)' : 'pkts (1 KG)'} {'\u2022'} {qtyKg} kg
+                                </p>
+                              )}
+                            </>
+                          );
+                        })()}
                       </td>
                       <td className="py-2.5 px-3 text-right font-bold">
                         {fmtCur(s.final_bill_amount ?? s.total_bill_value ?? 0)}
