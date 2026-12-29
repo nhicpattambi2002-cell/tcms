@@ -495,7 +495,7 @@ export function ReportsPage() {
     const targetName = String(drill.name || '').trim().toLowerCase();
     let list =
       drill.type === 'volunteer'
-        ? getVolunteerSales((drill as any).volunteerId ?? (drill as any).id, drill.name)
+        ? getVolunteerSales((drill as any).yearVolunteerId ?? (drill as any).volunteerId ?? (drill as any).id, drill.name)
         : getCustomerSales((drill as any).customerId ?? (drill as any).id, drill.name);
     if (!list || !list.length) {
       const pool = (filteredSales && filteredSales.length ? filteredSales : sales) || [];
