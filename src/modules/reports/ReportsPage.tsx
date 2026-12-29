@@ -490,6 +490,114 @@ export function ReportsPage() {
     doc.save(`${title.replace(/\s+/g, '_')}.pdf`);
   };
 
+  const exportDrillPdf = () => {
+    if (!drill || (drill.type !== 'volunteer' && drill.type !== 'customer')) return;
+    const list =
+      drill.type === 'volunteer'
+        ? getVolunteerSales(drill.volunteerId, drill.name)
+        : getCustomerSales(drill.customerId, drill.name);
+    if (!list.length) return;
+
+    const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    const title = drill.type === 'volunteer' ? `C/O: ${drill.name}` : `Buyer: ${drill.name}`;
+    const sub = drill.type === 'volunteer' && drill.subtitle ? drill.subtitle : '';
+
+    doc.setFontSize(13);
+    doc.text(`${instSettings?.institution_name || 'TCMS'} - ${title}`, 8, 13);
+    doc.setFontSize(8.5);
+    doc.setTextColor(100);
+    doc.text(`${sub ? sub + '  |  ' : ''}Orders: ${list.length}  |  Generated: ${new Date().toLocaleDateString('en-IN')}`, 8, 19);
+    doc.setTextColor(0);
+
+    let sumBill = 0, sumPaid = 0, sumPen = 0, sumDel = 0, sumBal = 0;
+
+    const rows = list.map((s: any, idx: number) => {
+      const label = String(s.product_label || s.product_name || 'Item');
+      const is500 = /500|half/i.test(label);
+      const isDon = /donat/i.test(label);
+      const qtyKg = Number(s.quantity ?? 0);
+      const totalPkts = isDon ? 0 : is500 ? Math.round(qtyKg * 2) : qtyKg;
+      const dInfo = deliveryMap[String(s.id)];
+      const delPkts = dInfo
+        ? dInfo.delivered_qty > 0
+          ? Math.min(totalPkts, dInfo.delivered_qty)
+          : dInfo.is_delivered
+            ? totalPkts
+            : 0
+        : 0;
+      const penPkts = Math.max(0, totalPkts - delPkts);
+
+      const bill = Number(s.final_bill_amount ?? s.total_bill_value ?? 0);
+      const paid = Number(s.amount_paid ?? s.total_paid ?? 0);
+      const pending = Number(s.balance_due ?? s.pending_amount ?? 0);
+
+      sumBill += bill;
+      sumPaid += paid;
+      sumPen += pending;
+      sumDel += delPkts;
+      sumBal += penPkts;
+
+      const itemText = isDon
+        ? label
+        : `${label}\n${totalPkts} ${is500 ? 'pkts (500g)' : 'pkts (1 KG)'} - ${qtyKg} kg`;
+      const delText = isDon
+        ? '-'
+        : penPkts === 0 && totalPkts > 0
+          ? `Delivered (${delPkts}/${totalPkts})`
+          : `Del: ${delPkts} | Bal: ${penPkts}`;
+
+      return [
+        String(idx + 1),
+        `${s.sale_date || ''}\n${s.sale_code || ''}`,
+        drill.type === 'volunteer' ? (s.customer_name || 'Walk-in') : (s.volunteer_name || ''),
+        itemText,
+        delText,
+        `Rs.${bill.toLocaleString('en-IN')}`,
+        `Rs.${paid.toLocaleString('en-IN')}`,
+        `Rs.${pending.toLocaleString('en-IN')}`,
+      ];
+    });
+
+    autoTable(doc, {
+      startY: 23,
+      margin: { left: 8, right: 8, top: 12, bottom: 12 },
+      tableWidth: 'auto',
+      head: [[
+        '#',
+        'Date / Code',
+        drill.type === 'volunteer' ? 'Buyer' : 'C/O Seller',
+        'Item',
+        'Delivery',
+        'Bill',
+        'Paid',
+        'Pending',
+      ]],
+      body: rows,
+      foot: [[
+        '',
+        'TOTAL',
+        `${list.length} orders`,
+        '',
+        `Del: ${sumDel} | Bal: ${sumBal}`,
+        `Rs.${sumBill.toLocaleString('en-IN')}`,
+        `Rs.${sumPaid.toLocaleString('en-IN')}`,
+        `Rs.${sumPen.toLocaleString('en-IN')}`,
+      ]],
+      styles: { fontSize: 7.5, cellPadding: 2, overflow: 'linebreak', valign: 'middle' },
+      headStyles: { fillColor: [30, 41, 82], textColor: 255, fontStyle: 'bold' },
+      footStyles: { fillColor: [241, 245, 249], textColor: [15, 23, 42], fontStyle: 'bold' },
+      columnStyles: {
+        0: { cellWidth: 8, halign: 'center' },
+        5: { halign: 'right' },
+        6: { halign: 'right' },
+        7: { halign: 'right' },
+      },
+    });
+
+    const safeName = String(drill.name || 'report').replace(/[^a-zA-Z0-9_-]+/g, '_');
+    doc.save(`${drill.type === 'volunteer' ? 'CO_' : 'Buyer_'}${safeName}.pdf`);
+  };
+
   const renderCrown = (idx: number) => {
     if (idx === 0) return <span className="w-8 h-8 rounded-xl bg-amber-400 text-white flex items-center justify-center shadow-xs"><Crown className="w-4 h-4" /></span>;
     if (idx === 1) return <span className="w-8 h-8 rounded-xl bg-slate-300 text-white flex items-center justify-center"><Crown className="w-4 h-4" /></span>;
@@ -1104,9 +1212,21 @@ export function ReportsPage() {
                   )}
                 </div>
               </div>
-              <button onClick={() => setDrill(null)} className="p-1.5 rounded-full hover:bg-slate-200/70 cursor-pointer">
+              <div className="flex items-center gap-2">
+                {(drill.type === 'volunteer' || drill.type === 'customer') && (
+                  <button
+                    onClick={exportDrillPdf}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition cursor-pointer"
+                    title="Download Fit-to-Width PDF"
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    PDF
+                  </button>
+                )}
+                <button onClick={() => setDrill(null)} className="p-1.5 rounded-full hover:bg-slate-200/70 cursor-pointer">
                 <X className="w-5 h-5 text-slate-500" />
               </button>
+              </div>
             </div>
 
             {/* Modal Body */}
